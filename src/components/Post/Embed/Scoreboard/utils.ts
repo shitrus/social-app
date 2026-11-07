@@ -233,11 +233,21 @@ export function getSituationLabel(game: Game) {
     v === 'home' ? game.home : v === 'away' ? game.away : undefined
   const pp = side(s.powerPlay)
   const en = s.emptyNet === 'both' ? 'Both nets empty' : side(s.emptyNet)
-  if (s.homeRedCards || s.awayRedCards || s.stoppageTime) {
+  if (
+    s.homeSinBin ||
+    s.awaySinBin ||
+    s.homeRedCards ||
+    s.awayRedCards ||
+    s.stoppageTime
+  ) {
     const reds = (t: Competitor, n?: number) =>
       n ? `${teamShortName(t)} ${'\u{1F7E5}'.repeat(Math.min(n, 3))}` : ''
+    const bin = (t: Competitor, n?: number) =>
+      n ? `${teamShortName(t)} ${n} in sin bin` : ''
     return [
       s.stoppageTime && `+${s.stoppageTime.replace(/^\+/, '')}`,
+      bin(game.home, s.homeSinBin),
+      bin(game.away, s.awaySinBin),
       reds(game.home, s.homeRedCards),
       reds(game.away, s.awayRedCards),
     ]
@@ -342,7 +352,11 @@ export function getAltText(game: GameView) {
       const pn = periodName(game.period)
       const when = [
         pn && pn[0].toUpperCase() + pn.slice(1),
-        game.clock && `${game.clock} left`,
+        // Rugby's clock counts up ("54'"): "minute 54", not "54' left".
+        game.clock &&
+          (/^\d+'/.test(game.clock)
+            ? `minute ${parseInt(game.clock, 10)}`
+            : `${game.clock} left`),
       ]
         .filter(Boolean)
         .join(', ')
@@ -383,6 +397,15 @@ export function getAltText(game: GameView) {
       if (pp) out.push(`${teamName(pp)} on the power play.`)
       const en = pick(s.emptyNet)
       if (en) out.push(`${teamName(en)} have pulled their goalie.`)
+      for (const [t, n] of [
+        [game.home, s.homeSinBin],
+        [game.away, s.awaySinBin],
+      ] as const) {
+        if (n)
+          out.push(
+            `${teamName(t)} ${n === 1 ? 'have a player' : `have ${n} players`} in the sin bin.`,
+          )
+      }
       if (s.homeRedCards || s.awayRedCards) {
         out.push(
           `Red cards: ${teamName(game.home)} ${s.homeRedCards ?? 0}, ${teamName(game.away)} ${s.awayRedCards ?? 0}.`,

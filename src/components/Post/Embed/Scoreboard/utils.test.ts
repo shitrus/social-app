@@ -207,3 +207,30 @@ describe('key moments', () => {
     expect(applySnapshot(live, snapshot).lastPlay).toBeUndefined()
   })
 })
+
+describe('rugby', () => {
+  const base = {
+    $type: 'com.professorbutts.sports.game',
+    sport: 'rugby',
+    league: 'Nations Championship',
+    startsAt: '2026-11-07T16:40:00Z',
+    updatedAt: '2026-11-07T17:40:00Z',
+    status: 'live',
+    period: {number: 2, label: 'H2'},
+    clock: "58'",
+    home: {name: 'Scotland', abbreviation: 'SCO', score: 21},
+    away: {name: 'New Zealand', abbreviation: 'NZL', score: 43},
+    situation: {homeSinBin: 1, homeRedCards: 1},
+  } as Game
+  it('labels the sin bin and red cards', () => {
+    const label = getSituationLabel(base)
+    expect(label).toContain('SCO 1 in sin bin')
+    expect(label).toContain('\u{1F7E5}')
+  })
+  it('says the minute, not time left', () => {
+    const alt = getAltText({...base, isSnapshot: false})
+    expect(alt).toContain('minute 58')
+    expect(alt).not.toContain("58' left")
+    expect(alt).toContain('Scotland have a player in the sin bin.')
+  })
+})

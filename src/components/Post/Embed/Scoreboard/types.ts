@@ -64,6 +64,14 @@ export type HockeySituation = {
   emptyNet?: 'home' | 'away' | 'both' | (string & {})
 }
 
+/** Rugby union: players in the sin bin now, and players sent off. */
+export type RugbySituation = {
+  homeSinBin?: number
+  awaySinBin?: number
+  homeRedCards?: number
+  awayRedCards?: number
+}
+
 export type SoccerSituation = {
   /** Announced added time, e.g. '3'. */
   stoppageTime?: string
@@ -80,7 +88,8 @@ export type Situation = {$type?: string} & FootballSituation &
   BaseballSituation &
   Omit<BasketballSituation, 'possession'> &
   HockeySituation &
-  SoccerSituation
+  SoccerSituation &
+  RugbySituation
 
 export type BlobRef = {
   ref?: {$link?: string}
