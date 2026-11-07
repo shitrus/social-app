@@ -2563,7 +2563,8 @@ function isEmptyPost(post: PostDraft) {
     post.richtext.text.trim().length === 0 &&
     !post.embed.media &&
     !post.embed.link &&
-    !post.embed.quote
+    !post.embed.quote &&
+    !post.embed.scorecard
   )
 }
 
