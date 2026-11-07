@@ -12,6 +12,7 @@ import {type QueryClient} from '@tanstack/react-query'
 import {type LinkResolvers} from '#/lib/api/resolve'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
+import {isScorecardAttachment} from '#/lib/scorecard'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
 import {logger} from '#/logger'
@@ -29,6 +30,7 @@ import {
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
+import {SCOREBOARD_FIELD} from '#/components/Post/Embed/Scoreboard/types'
 import {app, chat, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {createGIFDescription} from '../gif-alt-text'
@@ -130,6 +132,13 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
       embed,
       langs,
       labels,
+    }
+    // A scorecard post carries the scoreboard as an extra top-level field next
+    // to its link card, the same shape as the score bot's own cards.
+    if (isScorecardAttachment(draft.embed.scorecard)) {
+      Object.assign(record, {
+        [SCOREBOARD_FIELD]: draft.embed.scorecard.scoreboard,
+      })
     }
     writes.push({
       $type: 'com.atproto.repo.applyWrites#create',
@@ -257,6 +266,9 @@ async function resolveEmbed(
   draft: PostDraft,
   onStateChange: ((state: string) => void) | undefined,
 ): Promise<app.bsky.feed.post.Main['embed']> {
+  if (draft.embed.scorecard) {
+    return resolveScorecard(pdsClient, draft.embed.scorecard, onStateChange)
+  }
   if (draft.embed.quote) {
     const [resolvedMedia, resolvedQuote] = await Promise.all([
       resolveMedia(
@@ -313,6 +325,42 @@ async function resolveEmbed(
     }
   }
   return undefined
+}
+
+/*
+ * A scorecard: the card PNG at this moment, uploaded to the user's PDS as the
+ * link thumb, under the bot's signed share link. The alt text goes in the link
+ * description (and in the scoreboard field, see post()).
+ */
+async function resolveScorecard(
+  pdsClient: Client,
+  scorecard: unknown,
+  onStateChange: ((state: string) => void) | undefined,
+): Promise<$Typed<app.bsky.embed.external.Main>> {
+  if (!isScorecardAttachment(scorecard)) {
+    throw Error(t`The scorecard is not valid. Remove it and add it again.`)
+  }
+  onStateChange?.(t`Uploading scorecard...`)
+  const res = await fetch(scorecard.imageUrl, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  if (
+    !res.ok ||
+    !(res.headers.get('content-type') || '').startsWith('image/png')
+  ) {
+    throw Error(t`Could not load the scorecard image (${res.status}).`)
+  }
+  const {blob} = await uploadBlob(pdsClient, await res.blob(), 'image/png')
+  return {
+    $type: 'app.bsky.embed.external',
+    external: {
+      uri: scorecard.external.uri as UriString,
+      title: scorecard.external.title,
+      description: scorecard.external.description || scorecard.scoreboard.alt,
+      thumb: blob,
+    },
+  }
 }
 
 async function resolveMedia(

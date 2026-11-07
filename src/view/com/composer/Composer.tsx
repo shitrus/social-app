@@ -69,6 +69,7 @@ import {createVideoTelemetry} from '#/lib/media/video/telemetry'
 import {mimeToExt} from '#/lib/media/video/util'
 import {useCallOnce} from '#/lib/once'
 import {type NavigationProp} from '#/lib/routes/types'
+import {parseScorecardUrl, prepareScorecard} from '#/lib/scorecard'
 import {cleanError} from '#/lib/strings/errors'
 import {colors} from '#/lib/styles'
 import {matchXrpcError} from '#/lib/xrpc-error'
@@ -111,6 +112,8 @@ import {LabelsBtn} from '#/view/com/composer/labels/LabelsBtn'
 import {Gallery} from '#/view/com/composer/photos/Gallery'
 import {OpenCameraBtn} from '#/view/com/composer/photos/OpenCameraBtn'
 import {SelectGifBtn} from '#/view/com/composer/photos/SelectGifBtn'
+import {ScorecardPreview} from '#/view/com/composer/scorecard/ScorecardPreview'
+import {SelectScorecardBtn} from '#/view/com/composer/scorecard/SelectScorecardBtn'
 import {SuggestedLanguage} from '#/view/com/composer/select-language/SuggestedLanguage'
 // TODO: Prevent naming components that coincide with RN primitives
 // due to linting false positives
@@ -834,7 +837,8 @@ export const ComposePost = ({
       post =>
         post.richtext.text.trim().length > 0 ||
         post.embed.media ||
-        post.embed.link,
+        post.embed.link ||
+        post.embed.scorecard,
     )
     ax.metric('draft:discard', {
       logContext: 'ComposerClose',
@@ -858,6 +862,8 @@ export const ComposePost = ({
     if (firstPost.embed.quote) return false
     // Has link
     if (firstPost.embed.link) return false
+    // Has scorecard
+    if (firstPost.embed.scorecard) return false
 
     return true
   }, [thread.posts])
@@ -889,7 +895,10 @@ export const ComposePost = ({
 
     const hasContent = thread.posts.some(
       post =>
-        post.shortenedGraphemeLength > 0 || post.embed.media || post.embed.link,
+        post.shortenedGraphemeLength > 0 ||
+        post.embed.media ||
+        post.embed.link ||
+        post.embed.scorecard,
     )
 
     // Show discard prompt if there's content AND either:
@@ -1621,7 +1630,11 @@ let ComposerPost = memo(function ComposerPost({
   const {t: l} = useLingui()
   const {data: currentProfile} = useProfileQuery({did: currentDid})
   const richtext = post.richtext
-  const isTextOnly = !post.embed.link && !post.embed.quote && !post.embed.media
+  const isTextOnly =
+    !post.embed.link &&
+    !post.embed.quote &&
+    !post.embed.media &&
+    !post.embed.scorecard
   const forceMinHeight = IS_WEB && isTextOnly && isActive
   const selectTextInputPlaceholder = isReply
     ? isFirstPost
@@ -1647,11 +1660,24 @@ let ComposerPost = memo(function ComposerPost({
       : 0
   const onImageAdd = useAddImagesWithCap(postImagesCount, dispatchPost)
 
+  const hasScorecard = !!post.embed.scorecard
+  const canTakeScorecard = !post.embed.media && !post.embed.quote
   const onNewLink = useCallback(
     (uri: string) => {
+      const rkey = IS_WEB ? parseScorecardUrl(uri) : undefined
+      if (rkey && !hasScorecard && canTakeScorecard) {
+        prepareScorecard({rkey}).then(
+          scorecard => dispatchPost({type: 'embed_add_scorecard', scorecard}),
+          e => {
+            logger.warn('composer: scorecard link', {safeMessage: String(e)})
+            dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
+          },
+        )
+        return
+      }
       dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
     },
-    [dispatchPost],
+    [dispatchPost, hasScorecard, canTakeScorecard],
   )
 
   const onPhotoPasted = useCallback(
@@ -1749,7 +1775,8 @@ let ComposerPost = memo(function ComposerPost({
                 post.shortenedGraphemeLength > 0 ||
                 post.embed.media ||
                 post.embed.link ||
-                post.embed.quote
+                post.embed.quote ||
+                post.embed.scorecard
               ) {
                 discardPromptControl.open()
               } else {
@@ -1974,7 +2001,15 @@ function ComposerEmbeds({
         </View>
       )}
 
-      {!embed.media && embed.link && (
+      {embed.scorecard && (
+        <ScorecardPreview
+          key={embed.scorecard.scoreboard.game}
+          scorecard={embed.scorecard}
+          onRemove={() => dispatch({type: 'embed_remove_scorecard'})}
+        />
+      )}
+
+      {!embed.media && !embed.scorecard && embed.link && (
         <View style={[a.relative, a.mt_lg]} key={embed.link.uri}>
           <ExternalEmbedLink
             uri={embed.link.uri}
@@ -2183,6 +2218,7 @@ function ComposerFooter({
     isMediaSelectionDisabled = !!media
   }
 
+  if (post.embed.scorecard) isMediaSelectionDisabled = true
   const onImageAdd = useAddImagesWithCap(images.length, dispatch)
 
   const onSelectGif = useCallback(
@@ -2267,13 +2303,27 @@ function ComposerFooter({
               />
               <OpenCameraBtn
                 disabled={
-                  media?.type === 'images' || media?.type === 'gallery'
+                  !!post.embed.scorecard ||
+                  (media?.type === 'images' || media?.type === 'gallery'
                     ? isMaxImages
-                    : !!media
+                    : !!media)
                 }
                 onAdd={onImageAdd}
               />
-              <SelectGifBtn onSelectGif={onSelectGif} disabled={!!media} />
+              <SelectGifBtn
+                onSelectGif={onSelectGif}
+                disabled={!!media || !!post.embed.scorecard}
+              />
+              {IS_WEB ? (
+                <SelectScorecardBtn
+                  onSelect={scorecard =>
+                    dispatch({type: 'embed_add_scorecard', scorecard})
+                  }
+                  disabled={
+                    !!media || !!post.embed.quote || !!post.embed.scorecard
+                  }
+                />
+              ) : null}
               {IS_WEB && gtPhone ? (
                 <EmojiPicker.Root nextFocusRef={textInputRef}>
                   <EmojiPicker.Trigger label={l`Open emoji picker`}>

@@ -6,6 +6,7 @@ import {nanoid} from 'nanoid/non-secure'
 
 import {type VideoTelemetry} from '#/lib/media/video/telemetry'
 import {type SelfLabel} from '#/lib/moderation'
+import {type ScorecardAttachment} from '#/lib/scorecard'
 import {insertMentionAt} from '#/lib/strings/mention-manip'
 import {shortenLinks} from '#/lib/strings/rich-text-manip'
 import {
@@ -72,6 +73,11 @@ export type EmbedDraft = {
   media: ImagesMedia | GalleryMedia | VideoMedia | GifMedia | undefined
   // This field may end up ignored if we have more important things to display than a link card:
   link: Link | undefined
+  /*
+   * A score bot scorecard (link card + com.professorbutts.sports.scoreboard
+   * field). Exclusive: while set, no media, quote or link can be added.
+   */
+  scorecard?: ScorecardAttachment
 }
 
 export type PostDraft = {
@@ -102,6 +108,8 @@ export type PostAction =
   | {type: 'embed_add_gif'; gif: Gif}
   | {type: 'embed_update_gif'; alt: string}
   | {type: 'embed_remove_gif'}
+  | {type: 'embed_add_scorecard'; scorecard: ScorecardAttachment}
+  | {type: 'embed_remove_scorecard'}
 
 export type ThreadDraft = {
   posts: PostDraft[]
@@ -353,7 +361,39 @@ export function composerReducer(
 }
 
 function postReducer(state: PostDraft, action: PostAction): PostDraft {
+  // A scorecard is the post's only embed.
+  if (
+    state.embed.scorecard &&
+    (action.type === 'embed_add_images' ||
+      action.type === 'embed_add_video' ||
+      action.type === 'embed_add_gif' ||
+      action.type === 'embed_add_uri')
+  ) {
+    return state
+  }
   switch (action.type) {
+    case 'embed_add_scorecard': {
+      // Only on a post with no media or quote (the toolbar button is disabled
+      // otherwise). It replaces a link card.
+      if (state.embed.media || state.embed.quote) return state
+      return {
+        ...state,
+        embed: {
+          ...state.embed,
+          link: undefined,
+          scorecard: action.scorecard,
+        },
+      }
+    }
+    case 'embed_remove_scorecard': {
+      return {
+        ...state,
+        embed: {
+          ...state.embed,
+          scorecard: undefined,
+        },
+      }
+    }
     case 'update_richtext': {
       return {
         ...state,
