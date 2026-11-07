@@ -234,3 +234,35 @@ describe('rugby', () => {
     expect(alt).toContain('Scotland have a player in the sin bin.')
   })
 })
+
+describe('nba', () => {
+  const base = {
+    $type: 'com.professorbutts.sports.game',
+    sport: 'basketball',
+    league: 'NBA',
+    startsAt: '2026-11-07T22:00:00Z',
+    updatedAt: '2026-11-07T23:00:00Z',
+    status: 'live',
+    period: {number: 3, label: 'Q3'},
+    clock: '8:12',
+    home: {name: 'Pacers', abbreviation: 'IND', score: 41},
+    away: {name: 'Nuggets', abbreviation: 'DEN', score: 64},
+    situation: {
+      homeTimeouts: 4,
+      awayTimeouts: 5,
+      homeFouls: 5,
+      awayFouls: 2,
+      bonus: 'away',
+    },
+  } as Game
+  it('labels timeouts, fouls and the bonus', () => {
+    expect(getSituationLabel(base)).toBe(
+      'DEN 5 TO, 2 fouls · IND 4 TO, 5 fouls · DEN bonus',
+    )
+  })
+  it('says them in the alt text', () => {
+    const alt = getAltText({...base, isSnapshot: false})
+    expect(alt).toContain('Nuggets 5 timeouts left, Pacers 4 timeouts left.')
+    expect(alt).toContain('Nuggets in the bonus.')
+  })
+})

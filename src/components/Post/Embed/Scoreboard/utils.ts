@@ -229,6 +229,31 @@ export function getSituationLabel(game: Game) {
       .filter(Boolean)
       .join(', ')
   }
+  // NBA: "DEN 5 TO, 4 fouls · IND 4 TO, 5 fouls · DEN bonus"
+  if (s.homeTimeouts != null || s.awayTimeouts != null || s.homeFouls != null) {
+    const team = (t: Competitor, to?: number, f?: number) =>
+      [
+        to != null && `${teamShortName(t)} ${to} TO`,
+        f != null && `${f} foul${f === 1 ? '' : 's'}`,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    const bonusTeam =
+      s.bonus === 'home'
+        ? game.home
+        : s.bonus === 'away'
+          ? game.away
+          : undefined
+    return [
+      team(game.away, s.awayTimeouts, s.awayFouls),
+      team(game.home, s.homeTimeouts, s.homeFouls),
+      s.bonus === 'both'
+        ? 'both in bonus'
+        : bonusTeam && `${teamShortName(bonusTeam)} bonus`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
   const side = (v?: string) =>
     v === 'home' ? game.home : v === 'away' ? game.away : undefined
   const pp = side(s.powerPlay)
@@ -413,6 +438,27 @@ export function getAltText(game: GameView) {
       }
       if (s.stoppageTime)
         out.push(`${s.stoppageTime} minutes of stoppage time.`)
+      if (s.homeTimeouts != null || s.awayTimeouts != null) {
+        const tl = (t: Competitor, n: number) =>
+          `${teamName(t)} ${n} timeout${n === 1 ? '' : 's'} left`
+        out.push(
+          [
+            s.awayTimeouts != null && tl(game.away, s.awayTimeouts),
+            s.homeTimeouts != null && tl(game.home, s.homeTimeouts),
+          ]
+            .filter(Boolean)
+            .join(', ') + '.',
+        )
+      }
+      if (s.homeFouls != null && s.awayFouls != null)
+        out.push(
+          `Team fouls this period: ${teamName(game.away)} ${s.awayFouls}, ${teamName(game.home)} ${s.homeFouls}.`,
+        )
+      if (s.bonus === 'both') out.push('Both teams in the bonus.')
+      else if (s.bonus === 'home' || s.bonus === 'away')
+        out.push(
+          `${teamName(s.bonus === 'home' ? game.home : game.away)} in the bonus.`,
+        )
       if (isRedZone(game)) out.push('In the red zone.')
       const lp = getLastPlay(game)
       if (lp) out.push(`Last play: ${lp.replace(/[.\s]+$/, '')}.`)
