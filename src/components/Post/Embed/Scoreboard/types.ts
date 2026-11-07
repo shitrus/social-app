@@ -35,6 +35,8 @@ export type FootballSituation = {
   down?: number
   distance?: number
   yardLine?: string
+  /** Possession team is inside the opponent's 20 (ESPN's flag). */
+  isRedZone?: boolean
 }
 
 export type BaseballSituation = {
@@ -113,6 +115,8 @@ export type Game = {
   updatedAt: string
   round?: string
   conference?: string
+  /** ESPN's last play, one line, while live. */
+  lastPlay?: string
 }
 
 export type Snapshot = {
@@ -123,6 +127,7 @@ export type Snapshot = {
   period?: Period
   clock?: string
   situation?: Situation
+  lastPlay?: string
 }
 
 /** Post field pointing at a two-sided game. */

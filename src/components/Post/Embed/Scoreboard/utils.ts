@@ -138,6 +138,7 @@ export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
     period: snapshot.period,
     clock: snapshot.clock,
     situation: snapshot.situation,
+    lastPlay: snapshot.lastPlay,
     isSnapshot: true,
   }
 }
@@ -389,11 +390,25 @@ export function getAltText(game: GameView) {
       }
       if (s.stoppageTime)
         out.push(`${s.stoppageTime} minutes of stoppage time.`)
+      if (isRedZone(game)) out.push('In the red zone.')
+      const lp = getLastPlay(game)
+      if (lp) out.push(`Last play: ${lp.replace(/[.\s]+$/, '')}.`)
     }
   }
   if (game.venue) out.push(`${game.venue}.`)
   out.push(game.isSnapshot ? 'Score when posted.' : 'Live score.')
   return out.join(' ')
+}
+
+/** The last play while the game is live, or undefined. Records are unchecked JSON. */
+export function getLastPlay(game: Game) {
+  if (game.status !== 'live' || typeof game.lastPlay !== 'string') return
+  return game.lastPlay.replace(/\s+/g, ' ').trim() || undefined
+}
+
+/** True while live and ESPN says the team with the ball is inside the 20. */
+export function isRedZone(game: Game) {
+  return game.status === 'live' && game.situation?.isRedZone === true
 }
 
 export function getPeriodLabel(period?: Period) {

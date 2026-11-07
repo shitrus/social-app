@@ -4,11 +4,13 @@ import {type Game} from './types'
 import {
   applySnapshot,
   getAltText,
+  getLastPlay,
   getLogoUri,
   getRefreshInterval,
   getScoreboardAttachment,
   getSituationLabel,
   hasChangedSinceSnapshot,
+  isRedZone,
 } from './utils'
 
 const GAME_URI =
@@ -170,5 +172,38 @@ describe('getLogoUri', () => {
     expect(
       getLogoUri({...game.home, logoUrl: 'https://a.espncdn.com/x.png'}, repo),
     ).toBe('https://a.espncdn.com/x.png')
+  })
+})
+
+describe('key moments', () => {
+  const live: Game = {
+    ...game,
+    status: 'live',
+    situation: {possession: 'home', down: 1, distance: 0, isRedZone: true},
+    lastPlay: '  Shotgun  rush for 1 yard. ',
+  }
+
+  it('reads the red zone and last play while live', () => {
+    expect(isRedZone(live)).toBe(true)
+    expect(getLastPlay(live)).toBe('Shotgun rush for 1 yard.')
+    const alt = getAltText({...live, isSnapshot: false})
+    expect(alt).toContain('In the red zone.')
+    expect(alt).toContain('Last play: Shotgun rush for 1 yard.')
+  })
+
+  it('ignores them when not live or missing', () => {
+    expect(isRedZone({...live, status: 'final'})).toBe(false)
+    expect(getLastPlay({...live, status: 'final'})).toBeUndefined()
+    expect(getLastPlay({...live, lastPlay: undefined})).toBeUndefined()
+    expect(
+      getLastPlay({...live, lastPlay: 5 as unknown as string}),
+    ).toBeUndefined()
+    expect(isRedZone({...live, situation: undefined})).toBe(false)
+  })
+
+  it('freezes the last play in a snapshot', () => {
+    const v = applySnapshot(live, {...snapshot, lastPlay: 'Then'})
+    expect(v.lastPlay).toBe('Then')
+    expect(applySnapshot(live, snapshot).lastPlay).toBeUndefined()
   })
 })

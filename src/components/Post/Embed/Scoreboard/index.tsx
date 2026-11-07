@@ -28,6 +28,7 @@ import {
   formatGameDate,
   formatKickoff,
   getAltText,
+  getLastPlay,
   getLogoUri,
   getPeriodLabel,
   getPossessionEmoji,
@@ -36,6 +37,7 @@ import {
   getTeamColor,
   hasChangedSinceSnapshot,
   isInProgress,
+  isRedZone,
   teamName,
 } from './utils'
 
@@ -93,6 +95,7 @@ export function ScoreboardEmbed({
   let isSnapshot: boolean
   let isStandings = false
   let alt: string
+  let detail: string | undefined
   let body: React.ReactNode
   if (rec.kind === 'game' && attachment.kind === 'game') {
     const game = rec.value
@@ -104,6 +107,7 @@ export function ScoreboardEmbed({
     const repo = {did, pds}
     isSnapshot = view.isSnapshot
     alt = getAltText(view)
+    detail = getLastPlay(view)
     body = (
       <>
         <Header game={view} />
@@ -134,6 +138,7 @@ export function ScoreboardEmbed({
       changed={changed}
       isSnapshot={isSnapshot}
       isStandings={isStandings}
+      detail={detail}
       onToggle={() => setShowLive(v => !v)}
       onOpen={onOpen}
       style={style}>
@@ -153,6 +158,7 @@ function CardFrame({
   changed,
   isSnapshot,
   isStandings,
+  detail,
   onToggle,
   onOpen,
   style,
@@ -163,6 +169,8 @@ function CardFrame({
   changed: boolean
   isSnapshot: boolean
   isStandings: boolean
+  /** One extra line of context (the last play), truncated to fit the footer. */
+  detail?: string
   onToggle: () => void
   onOpen?: () => void
   style?: StyleProp<ViewStyle>
@@ -215,7 +223,9 @@ function CardFrame({
           t.atoms.border_contrast_low,
           {height: FOOTER_HEIGHT},
         ]}>
-        <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+        <Text
+          numberOfLines={1}
+          style={[a.flex_1, a.text_xs, t.atoms.text_contrast_medium]}>
           {isStandings
             ? isSnapshot
               ? l`Standings when posted`
@@ -223,6 +233,7 @@ function CardFrame({
             : isSnapshot
               ? l`Score when posted`
               : l`Live score`}
+          {detail ? ` \u00b7 ${detail}` : ''}
         </Text>
         {changed && (
           <Button
@@ -266,7 +277,25 @@ function Header({game}: {game: GameView}) {
         ]}>
         {[game.league, round].filter(Boolean).join(' · ')}
       </Text>
+      {isRedZone(game) && <RedZonePill />}
       <StatusPill game={game} />
+    </View>
+  )
+}
+
+function RedZonePill() {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View
+      style={[
+        a.rounded_full,
+        a.px_sm,
+        {paddingVertical: 2, backgroundColor: t.palette.negative_500},
+      ]}>
+      <Text style={[a.text_2xs, a.font_bold, {color: '#ffffff'}]}>
+        {l`RED ZONE`}
+      </Text>
     </View>
   )
 }
