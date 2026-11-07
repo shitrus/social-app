@@ -11,15 +11,22 @@ export const SCORECARD_API = '/scorecard-api'
 export const SCORE_BOT_DID = 'did:plc:kh6nd4blegayjjicfmda2ra6'
 const CARD_HOST = 'scores.professorbutts.com'
 
+/** A search result: a game, a golf/racing leaderboard, or season standings. */
 export type ScorecardGame = {
+  kind: 'game' | 'leaderboard' | 'standings'
+  /** Pass back to /prepare to get this exact card (with its highlights). */
+  key: string
   league: string
   leagueLabel?: string
-  gameId: string
+  /** Games only. */
+  gameId?: string
   rkey: string
   status: string
   startsAt?: string
-  away: {name?: string; abbreviation?: string; score?: number; rank?: number}
-  home: {name?: string; abbreviation?: string; score?: number; rank?: number}
+  away?: {name?: string; abbreviation?: string; score?: number; rank?: number}
+  home?: {name?: string; abbreviation?: string; score?: number; rank?: number}
+  /** Drivers or players the card points out (leaderboards and standings). */
+  highlight?: string[]
   /** e.g. "CIN 21 – ATL 17 · Q3 4:12" */
   line: string
   /** e.g. "Bengals at Falcons" */
@@ -44,6 +51,7 @@ export type ScorecardAttachment = {
     game: string
     snapshot: {$type?: string; status: string; [k: string]: unknown}
     alt: string
+    highlight?: string[]
   }
   game?: ScorecardGame
 }
@@ -75,9 +83,19 @@ export function searchScorecards(q: string, signal?: AbortSignal) {
   })
 }
 
-export function prepareScorecard(
-  game: {league: string; gameId: string} | {rkey: string},
-) {
+export type ScorecardRef =
+  | {league: string; gameId: string}
+  | {kind: ScorecardGame['kind']; key: string}
+  | {rkey: string; highlight?: string[]}
+
+/** The /prepare request for a search result. */
+export function refFor(g: ScorecardGame): ScorecardRef {
+  return g.kind === 'game' && g.gameId
+    ? {league: g.league, gameId: g.gameId}
+    : {kind: g.kind, key: g.key}
+}
+
+export function prepareScorecard(game: ScorecardRef) {
   return call<ScorecardAttachment>('/prepare', {
     method: 'POST',
     headers: {'content-type': 'application/json'},
@@ -86,12 +104,15 @@ export function prepareScorecard(
 }
 
 /**
- * A scores.professorbutts.com game link (/g/<did>/<rkey>, its /s/<token>
- * snapshot form, or /share/<did>/<rkey>) for one of the bot's game records.
- * Returns the game's record key, or undefined for anything else (leaderboards,
- * other repos, other sites), which stay ordinary link cards.
+ * A scores.professorbutts.com card link (/g/<did>/<rkey>, its /s/<token>
+ * snapshot form, or /share/<did>/<rkey>) for one of the score bot's records:
+ * a game, a golf/racing leaderboard or season standings. Returns the record
+ * key and any highlighted names (?hl=a|b), or undefined for anything else,
+ * which stays an ordinary link card.
  */
-export function parseScorecardUrl(uri: string): string | undefined {
+export function parseScorecardUrl(
+  uri: string,
+): {rkey: string; highlight: string[]} | undefined {
   let url: URL
   try {
     url = new URL(uri)
@@ -100,8 +121,9 @@ export function parseScorecardUrl(uri: string): string | undefined {
   }
   if (url.protocol !== 'https:' || url.hostname !== CARD_HOST) return
   const m =
-    /^\/(?:g|share)\/([^/]+)\/([a-z]+-[0-9a-z]+)(?:\/s\/[A-Za-z0-9_.-]+)?\/?$/i.exec(
-      url.pathname,
+    /^\/(?:g|share)\/([^/]+)\/([A-Za-z0-9._~:-]+)(?:\/s\/[A-Za-z0-9_.-]+)?\/?$/.exec(
+      // Some URL polyfills keep the query on pathname.
+      url.pathname.split(/[?#]/)[0],
     )
   if (!m) return
   let did: string
@@ -110,8 +132,15 @@ export function parseScorecardUrl(uri: string): string | undefined {
   } catch {
     return
   }
-  if (did !== SCORE_BOT_DID) return
-  return m[2]
+  if (did !== SCORE_BOT_DID || !/^[a-z0-9]+(-[a-z0-9]+)*$/i.test(m[2])) return
+  const highlight = (
+    new URLSearchParams(uri.split('#')[0].split('?')[1] || '').get('hl') || ''
+  )
+    .split('|')
+    .map(x => x.trim())
+    .filter(Boolean)
+    .slice(0, 5)
+  return {rkey: m[2], highlight}
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>

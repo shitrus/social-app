@@ -1664,9 +1664,9 @@ let ComposerPost = memo(function ComposerPost({
   const canTakeScorecard = !post.embed.media && !post.embed.quote
   const onNewLink = useCallback(
     (uri: string) => {
-      const rkey = IS_WEB ? parseScorecardUrl(uri) : undefined
-      if (rkey && !hasScorecard && canTakeScorecard) {
-        prepareScorecard({rkey}).then(
+      const card = IS_WEB ? parseScorecardUrl(uri) : undefined
+      if (card && !hasScorecard && canTakeScorecard) {
+        prepareScorecard(card).then(
           scorecard => dispatchPost({type: 'embed_add_scorecard', scorecard}),
           e => {
             logger.warn('composer: scorecard link', {safeMessage: String(e)})

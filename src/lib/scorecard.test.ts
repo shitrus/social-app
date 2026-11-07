@@ -14,17 +14,35 @@ describe('parseScorecardUrl', () => {
       parseScorecardUrl(
         `https://scores.professorbutts.com/g/${BOT}/nfl-401873038`,
       ),
-    ).toBe('nfl-401873038')
+    ).toEqual({rkey: 'nfl-401873038', highlight: []})
     expect(
       parseScorecardUrl(
         `https://scores.professorbutts.com/g/${BOT}/ncaam-401820001/s/eyJ0IjoxfQ.abc_-1`,
       ),
-    ).toBe('ncaam-401820001')
+    ).toEqual({rkey: 'ncaam-401820001', highlight: []})
     expect(
       parseScorecardUrl(
         `https://scores.professorbutts.com/share/${SCORE_BOT_DID}/nba-123`,
       ),
-    ).toBe('nba-123')
+    ).toEqual({rkey: 'nba-123', highlight: []})
+  })
+
+  it('reads leaderboard and standings links, with highlights', () => {
+    expect(
+      parseScorecardUrl(
+        `https://scores.professorbutts.com/g/${BOT}/f1-600057448-qual/s/a.b?hl=Charles%20Leclerc`,
+      ),
+    ).toEqual({rkey: 'f1-600057448-qual', highlight: ['Charles Leclerc']})
+    expect(
+      parseScorecardUrl(
+        `https://scores.professorbutts.com/g/${BOT}/f1-2026-drivers?hl=A|B`,
+      ),
+    ).toEqual({rkey: 'f1-2026-drivers', highlight: ['A', 'B']})
+    expect(
+      parseScorecardUrl(
+        `https://scores.professorbutts.com/share/${BOT}/nascar-cup-2026-points`,
+      ),
+    ).toEqual({rkey: 'nascar-cup-2026-points', highlight: []})
   })
 
   it('leaves other links alone', () => {

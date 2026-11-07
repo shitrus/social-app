@@ -7,6 +7,7 @@ import {Trans} from '@lingui/react/macro'
 import {
   errorText,
   prepareScorecard,
+  refFor,
   type ScorecardAttachment,
   type ScorecardGame,
   type ScorecardSearchResult,
@@ -101,13 +102,10 @@ function ScorecardSearch({
   const onPick = useCallback(
     async (game: ScorecardGame) => {
       if (preparing) return
-      setPreparing(game.rkey)
+      setPreparing(game.key)
       setError(null)
       try {
-        const sc = await prepareScorecard({
-          league: game.league,
-          gameId: game.gameId,
-        })
+        const sc = await prepareScorecard(refFor(game))
         control.close(() => onSelect(sc))
       } catch (e) {
         setError(errorText(e))
@@ -126,7 +124,7 @@ function ScorecardSearch({
         </Text>
         <View style={[a.gap_sm]}>
           <TextField.LabelText>
-            <Trans>Team, school or matchup</Trans>
+            <Trans>Team, school, golfer, driver or league</Trans>
           </TextField.LabelText>
           <View style={[a.flex_row, a.gap_sm, a.align_center]}>
             <View style={[a.flex_1]}>
@@ -134,7 +132,7 @@ function ScorecardSearch({
                 <Dialog.Input
                   testID="scorecardSearchInput"
                   label={_(msg`Search for a game`)}
-                  placeholder={_(msg`e.g. Bengals, Kentucky hoops, Wildcats`)}
+                  placeholder={_(msg`e.g. Bengals, Wildcats, golf, Leclerc`)}
                   value={query}
                   onChangeText={setQuery}
                   autoFocus
@@ -178,7 +176,7 @@ function ScorecardSearch({
             ) : (
               result.games.map(g => (
                 <Button
-                  key={g.rkey}
+                  key={g.key}
                   testID={`scorecardGame-${g.rkey}`}
                   label={`${g.title}. ${g.line}`}
                   onPress={() => void onPick(g)}
@@ -211,7 +209,7 @@ function ScorecardSearch({
                         {g.line}
                       </Text>
                     </View>
-                    {preparing === g.rkey ? <Loader size="md" /> : null}
+                    {preparing === g.key ? <Loader size="md" /> : null}
                   </View>
                 </Button>
               ))
