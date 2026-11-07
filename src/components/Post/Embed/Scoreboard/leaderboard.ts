@@ -198,6 +198,7 @@ export function getPositionLabel(e: Entrant, index: number) {
 }
 
 const FLAGS: Record<string, string> = {
+  green: 'Green flag',
   yellow: 'Yellow flag',
   red: 'Red flag',
   checkered: 'Checkered flag',
@@ -225,7 +226,31 @@ export function getProgressLabel(p?: Progress) {
     parts.push(p.totalLaps ? `Lap ${p.lap}/${p.totalLaps}` : `Lap ${p.lap}`)
   }
   if (p.flag && FLAGS[p.flag]) parts.push(FLAGS[p.flag])
+  if (typeof p.cautions === 'number' && p.cautions >= 0) {
+    parts.push(`${p.cautions} caution${p.cautions === 1 ? '' : 's'}`)
+  }
   return parts.filter(Boolean).join(' · ') || undefined
+}
+
+const FLAG_PILLS: Record<string, {label: string; bg: string; fg: string}> = {
+  green: {label: 'GREEN', bg: '#16a34a', fg: '#ffffff'},
+  yellow: {label: 'CAUTION', bg: '#facc15', fg: '#111827'},
+  red: {label: 'RED FLAG', bg: '#b91c1c', fg: '#ffffff'},
+  white: {label: 'WHITE FLAG', bg: '#f8fafc', fg: '#111827'},
+  safetyCar: {label: 'SAFETY CAR', bg: '#facc15', fg: '#111827'},
+  virtualSafetyCar: {label: 'VSC', bg: '#facc15', fg: '#111827'},
+}
+
+/** The track flag as a pill while a race is live (not on a snapshot). */
+export function getFlagPill(board: LeaderboardView) {
+  if (board.isSnapshot || board.status !== 'live') return undefined
+  const f = board.progress?.flag
+  return typeof f === 'string' ? FLAG_PILLS[f] : undefined
+}
+
+/** A racing entrant's race-control note, when the record has one. */
+export function getEntrantNote(e: Entrant) {
+  return typeof e.note === 'string' && e.note.trim() ? e.note.trim() : undefined
 }
 
 /** Complete text description of a leaderboard card, for screen readers. */
@@ -264,6 +289,7 @@ export function getLeaderboardAltText(
       e.team,
       getEntrantScore(e),
       getEntrantDetail(e),
+      getEntrantNote(e),
     ].filter(Boolean)
     out.push(`${bits.join(', ')}.`)
   })

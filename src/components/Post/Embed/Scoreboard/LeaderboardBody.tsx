@@ -6,7 +6,9 @@ import {Text} from '#/components/Typography'
 import {
   formatNext,
   getEntrantDetail,
+  getEntrantNote,
   getEntrantScore,
+  getFlagPill,
   getProgressLabel,
   isHighlighted,
   isLeaderboardLive,
@@ -50,6 +52,7 @@ export function LeaderboardBody({
           ]}>
           {[board.league, board.name].filter(Boolean).join(' · ')}
         </Text>
+        <FlagPill board={board} />
         <LeaderboardPill board={board} />
       </View>
       <View
@@ -154,6 +157,23 @@ function LeaderboardPill({board}: {board: LeaderboardView}) {
   )
 }
 
+function FlagPill({board}: {board: LeaderboardView}) {
+  const pill = getFlagPill(board)
+  if (!pill) return null
+  return (
+    <View
+      style={[
+        a.rounded_full,
+        a.px_sm,
+        {paddingVertical: 2, backgroundColor: pill.bg},
+      ]}>
+      <Text style={[a.text_2xs, a.font_bold, {color: pill.fg}]}>
+        {pill.label}
+      </Text>
+    </View>
+  )
+}
+
 function EntrantRow({
   entrant,
   position,
@@ -172,6 +192,7 @@ function EntrantRow({
       : undefined
   const score = getEntrantScore(entrant)
   const detail = getEntrantDetail(entrant)
+  const note = getEntrantNote(entrant)
   return (
     <View
       style={[
@@ -218,6 +239,13 @@ function EntrantRow({
             numberOfLines={1}
             style={[a.flex_shrink, a.text_xs, t.atoms.text_contrast_medium]}>
             {entrant.team}
+          </Text>
+        ) : null}
+        {note ? (
+          <Text
+            numberOfLines={1}
+            style={[a.flex_shrink, a.text_xs, {color: '#d97706'}]}>
+            {note}
           </Text>
         ) : null}
       </View>

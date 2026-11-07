@@ -176,6 +176,8 @@ export type Entrant = {
   points?: number
   /** Standings: drivers in a constructor or team. */
   members?: Entrant[]
+  /** Racing: short race-control note, e.g. "Speeding penalty, lap 198", "Out, lap 222". */
+  note?: string
 }
 
 /** A union member of com.professorbutts.sports.defs#progress. */
@@ -192,6 +194,8 @@ export type Progress = {
   stage?: number
   session?: string
   flag?: string
+  /** Racing: cautions so far (NASCAR). */
+  cautions?: number
 }
 
 export type Leaderboard = {

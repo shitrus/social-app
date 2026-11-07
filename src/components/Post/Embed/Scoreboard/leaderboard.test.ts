@@ -1,13 +1,15 @@
 import {describe, expect, it} from '@jest/globals'
 
 import {
+  getEntrantNote,
+  getFlagPill,
   getLeaderboardAltText,
   getProgressLabel,
   hasLeaderboardChanged,
   pickRows,
   standingsToLeaderboard,
 } from './leaderboard'
-import {type Leaderboard} from './types'
+import {type Leaderboard, type LeaderboardView} from './types'
 import {getScoreboardAttachment} from './utils'
 
 const URI =
@@ -133,5 +135,51 @@ describe('progress and alt text', () => {
         snap,
       ),
     ).toBe(true)
+  })
+})
+
+describe('race control', () => {
+  const base = {
+    sport: 'motorsport',
+    league: 'NASCAR',
+    name: 'Cup Series at Martinsville',
+    startsAt: '2026-11-01T18:00:00Z',
+    updatedAt: '2026-11-01T19:00:00Z',
+    status: 'live',
+    progress: {
+      session: 'race',
+      lap: 216,
+      totalLaps: 500,
+      stage: 2,
+      flag: 'yellow',
+      cautions: 4,
+    },
+    standings: [
+      {name: 'William Byron', position: 1, number: '24'},
+      {
+        name: 'Christopher Bell',
+        position: 10,
+        number: '20',
+        note: 'Speeding penalty, lap 198',
+      },
+    ],
+    isSnapshot: false,
+  } as unknown as LeaderboardView
+
+  it('shows the flag while live, and the cautions', () => {
+    expect(getFlagPill(base)?.label).toBe('CAUTION')
+    expect(getFlagPill({...base, isSnapshot: true})).toBeUndefined()
+    expect(getFlagPill({...base, status: 'final'})).toBeUndefined()
+    expect(getProgressLabel(base.progress)).toContain('4 cautions')
+  })
+
+  it('puts notes in the alt text and ignores bad ones', () => {
+    expect(getLeaderboardAltText(base, ['Christopher Bell'])).toContain(
+      'Speeding penalty, lap 198',
+    )
+    expect(getEntrantNote({name: 'x', note: '  '})).toBeUndefined()
+    expect(
+      getEntrantNote({name: 'x', note: 5 as unknown as string}),
+    ).toBeUndefined()
   })
 })
