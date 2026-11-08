@@ -1,4 +1,4 @@
-import {useCallback, useRef, useState} from 'react'
+import {useCallback, useMemo, useRef, useState} from 'react'
 import {Keyboard, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -9,10 +9,12 @@ import {
   prepareScorecard,
   refFor,
   type ScorecardAttachment,
+  type ScorecardAuth,
   type ScorecardGame,
   type ScorecardSearchResult,
   searchScorecards,
 } from '#/lib/scorecard'
+import {usePdsClient, useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonText} from '#/components/Button'
@@ -80,6 +82,13 @@ function ScorecardSearch({
   const [preparing, setPreparing] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
+  const pdsClient = usePdsClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did
+  const auth = useMemo<ScorecardAuth | undefined>(
+    () => (did ? {client: pdsClient, did} : undefined),
+    [pdsClient, did],
+  )
 
   const onSearch = useCallback(async () => {
     const q = query.trim()
@@ -90,14 +99,14 @@ function ScorecardSearch({
     setSearching(true)
     setError(null)
     try {
-      const r = await searchScorecards(q, ac.signal)
+      const r = await searchScorecards(q, ac.signal, auth)
       if (!ac.signal.aborted) setResult(r)
     } catch (e) {
       if (!ac.signal.aborted) setError(errorText(e))
     } finally {
       if (!ac.signal.aborted) setSearching(false)
     }
-  }, [query, searching])
+  }, [query, searching, auth])
 
   const onPick = useCallback(
     async (game: ScorecardGame) => {
@@ -105,7 +114,7 @@ function ScorecardSearch({
       setPreparing(game.key)
       setError(null)
       try {
-        const sc = await prepareScorecard(refFor(game))
+        const sc = await prepareScorecard(refFor(game), auth)
         control.close(() => onSelect(sc))
       } catch (e) {
         setError(errorText(e))
@@ -113,7 +122,7 @@ function ScorecardSearch({
         setPreparing(null)
       }
     },
-    [control, onSelect, preparing],
+    [control, onSelect, preparing, auth],
   )
 
   return (

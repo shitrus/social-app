@@ -6,10 +6,55 @@
  * signed-in user's own repo.
  */
 
+import {type Client} from '@atproto/lex'
+
+import {com} from '#/lexicons'
+
 export const SCORECARD_API = '/scorecard-api'
 /** The score bot's account, which holds the game records. */
 export const SCORE_BOT_DID = 'did:plc:kh6nd4blegayjjicfmda2ra6'
 const CARD_HOST = 'scores.professorbutts.com'
+
+/** Who is asking: the signed-in account and its PDS client (usePdsClient()). */
+export type ScorecardAuth = {client: Client; did: string}
+const SCORECARD_LXM = 'com.professorbutts.sports.composer'
+let cachedToken:
+  | {did: string; aud: string; token: string; until: number}
+  | undefined
+
+/**
+ * A short-lived token from the user's own PDS that proves to the score bot which
+ * account is asking. The public site (bsky.professorbutts.com) only allows listed
+ * accounts; behind Tinyauth the bot ignores it. Failing to get one is not fatal.
+ */
+async function authHeader(
+  auth?: ScorecardAuth,
+): Promise<Record<string, string>> {
+  if (!auth?.did || typeof location === 'undefined' || !location.hostname)
+    return {}
+  const aud = `did:web:${location.hostname}`
+  const now = Date.now()
+  if (
+    cachedToken &&
+    cachedToken.did === auth.did &&
+    cachedToken.aud === aud &&
+    cachedToken.until > now
+  ) {
+    return {authorization: `Bearer ${cachedToken.token}`}
+  }
+  try {
+    const exp = Math.floor(now / 1000) + 300
+    const {token} = await auth.client.call(com.atproto.server.getServiceAuth, {
+      aud,
+      lxm: SCORECARD_LXM,
+      exp,
+    })
+    cachedToken = {did: auth.did, aud, token, until: now + 240e3}
+    return {authorization: `Bearer ${token}`}
+  } catch {
+    return {}
+  }
+}
 
 /** A search result: a game, a golf/racing leaderboard, or season standings. */
 export type ScorecardGame = {
@@ -56,11 +101,20 @@ export type ScorecardAttachment = {
   game?: ScorecardGame
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(
+  path: string,
+  init?: RequestInit,
+  auth?: ScorecardAuth,
+): Promise<T> {
+  const authHeaders = await authHeader(auth)
   const res = await fetch(`${SCORECARD_API}${path}`, {
     credentials: 'same-origin',
     cache: 'no-store',
     ...init,
+    headers: {
+      ...(init?.headers as Record<string, string> | undefined),
+      ...authHeaders,
+    },
   })
   const ct = res.headers.get('content-type') || ''
   if (!ct.includes('application/json')) {
@@ -77,10 +131,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body
 }
 
-export function searchScorecards(q: string, signal?: AbortSignal) {
-  return call<ScorecardSearchResult>(`/search?${new URLSearchParams({q})}`, {
-    signal,
-  })
+export function searchScorecards(
+  q: string,
+  signal?: AbortSignal,
+  auth?: ScorecardAuth,
+) {
+  return call<ScorecardSearchResult>(
+    `/search?${new URLSearchParams({q})}`,
+    {signal},
+    auth,
+  )
 }
 
 export type ScorecardRef =
@@ -95,12 +155,16 @@ export function refFor(g: ScorecardGame): ScorecardRef {
     : {kind: g.kind, key: g.key}
 }
 
-export function prepareScorecard(game: ScorecardRef) {
-  return call<ScorecardAttachment>('/prepare', {
-    method: 'POST',
-    headers: {'content-type': 'application/json'},
-    body: JSON.stringify(game),
-  })
+export function prepareScorecard(game: ScorecardRef, auth?: ScorecardAuth) {
+  return call<ScorecardAttachment>(
+    '/prepare',
+    {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify(game),
+    },
+    auth,
+  )
 }
 
 /**

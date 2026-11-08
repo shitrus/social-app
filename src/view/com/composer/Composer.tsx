@@ -1627,6 +1627,7 @@ let ComposerPost = memo(function ComposerPost({
 }) {
   const {currentAccount} = useSession()
   const currentDid = currentAccount!.did
+  const pdsClient = usePdsClient()
   const {t: l} = useLingui()
   const {data: currentProfile} = useProfileQuery({did: currentDid})
   const richtext = post.richtext
@@ -1666,7 +1667,7 @@ let ComposerPost = memo(function ComposerPost({
     (uri: string) => {
       const card = IS_WEB ? parseScorecardUrl(uri) : undefined
       if (card && !hasScorecard && canTakeScorecard) {
-        prepareScorecard(card).then(
+        prepareScorecard(card, {client: pdsClient, did: currentDid}).then(
           scorecard => dispatchPost({type: 'embed_add_scorecard', scorecard}),
           e => {
             logger.warn('composer: scorecard link', {safeMessage: String(e)})
@@ -1677,7 +1678,7 @@ let ComposerPost = memo(function ComposerPost({
       }
       dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
     },
-    [dispatchPost, hasScorecard, canTakeScorecard],
+    [dispatchPost, hasScorecard, canTakeScorecard, pdsClient, currentDid],
   )
 
   const onPhotoPasted = useCallback(
