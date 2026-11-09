@@ -101,7 +101,7 @@ export type ScorecardAttachment = {
   game?: ScorecardGame
 }
 
-async function call<T>(
+export async function scorecardCall<T>(
   path: string,
   init?: RequestInit,
   auth?: ScorecardAuth,
@@ -136,7 +136,7 @@ export function searchScorecards(
   signal?: AbortSignal,
   auth?: ScorecardAuth,
 ) {
-  return call<ScorecardSearchResult>(
+  return scorecardCall<ScorecardSearchResult>(
     `/search?${new URLSearchParams({q})}`,
     {signal},
     auth,
@@ -156,7 +156,7 @@ export function refFor(g: ScorecardGame): ScorecardRef {
 }
 
 export function prepareScorecard(game: ScorecardRef, auth?: ScorecardAuth) {
-  return call<ScorecardAttachment>(
+  return scorecardCall<ScorecardAttachment>(
     '/prepare',
     {
       method: 'POST',

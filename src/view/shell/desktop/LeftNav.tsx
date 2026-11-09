@@ -89,6 +89,7 @@ import {
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilledIcon,
 } from '#/components/icons/Message'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
+import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import {
   SettingsGear2_Filled_Corner0_Rounded as SettingsFilledIcon,
   SettingsGear2_Stroke2_Corner0_Rounded as SettingsIcon,
@@ -110,6 +111,7 @@ import {type Events} from '#/analytics/metrics/types'
 import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
+import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
 import {getComposeButtonLayout} from './composeButtonLayout'
@@ -601,6 +603,50 @@ function NavItem({
   )
 }
 
+function SportsNavItem({minimal}: {minimal: boolean}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const navigation = useNavigation<NavigationProp>()
+  const {rightNavVisible} = useLayoutBreakpoints()
+  const open = useSportsPanelOpen()
+  const selected = rightNavVisible && open
+  const onPress = () => {
+    if (rightNavVisible) toggleSportsPanel()
+    else navigation.navigate('Sports')
+  }
+  return (
+    <PressableWithHover
+      style={[
+        a.flex_row,
+        a.align_center,
+        a.p_md,
+        a.rounded_full,
+        a.gap_sm,
+        a.outline_inset_1,
+        a.transition_color,
+      ]}
+      hoverStyle={t.atoms.bg_contrast_25}
+      onPress={onPress}
+      role="button"
+      accessibilityLabel={l`Sports`}
+      accessibilityState={{selected}}
+      accessibilityHint="">
+      <View style={[a.align_center, a.justify_center, {width: 24, height: 24}]}>
+        <TrophyIcon
+          aria-hidden={true}
+          width={NAV_ICON_WIDTH}
+          style={t.atoms.text}
+        />
+      </View>
+      {!minimal && (
+        <Text style={[a.text_xl, selected ? a.font_bold : a.font_normal]}>
+          {l`Sports`}
+        </Text>
+      )}
+    </PressableWithHover>
+  )
+}
+
 function ComposeBtn({minimal}: {minimal: boolean}) {
   const {currentAccount} = useSession()
   const {getState} = useNavigation()
@@ -792,6 +838,7 @@ export function DesktopLeftNav({
             minimal={leftNavMinimal}
             icons={{inactive: HashtagIcon, active: HashtagFilledIcon}}
           />
+          <SportsNavItem minimal={leftNavMinimal} />
           <NavItem
             label={l`Lists`}
             href="/lists"

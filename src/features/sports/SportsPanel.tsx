@@ -1,0 +1,538 @@
+import {useMemo, useRef, useState} from 'react'
+import {Pressable, TextInput, View} from 'react-native'
+import {Image} from 'expo-image'
+import {Trans, useLingui} from '@lingui/react/macro'
+
+import {errorText, searchScorecards} from '#/lib/scorecard'
+import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonIcon} from '#/components/Button'
+import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
+import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
+import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
+import {Text} from '#/components/Typography'
+import {
+  type PanelBoard,
+  type PanelGame,
+  type PanelSide,
+  type PanelStandingsRow,
+  type PanelTeam,
+  useScorecardAuth,
+  usePanelGame,
+  usePanelLive,
+  usePanelTeam,
+} from './api'
+import {
+  addFavoriteTeam,
+  type FavoriteTeam,
+  isFavorite,
+  removeFavoriteTeam,
+  useFavoriteTeams,
+} from './state'
+
+const LOGO = 18
+const LIST_LIMIT = 6
+const BOARD_LIMIT = 5
+const STANDINGS_AROUND = 3
+
+function isLive(g: {status: string}) {
+  return g.status === 'live' || g.status === 'halftime'
+}
+
+function startText(iso: string) {
+  const d = new Date(iso)
+  const today = new Date().toDateString() === d.toDateString()
+  return d.toLocaleString(
+    undefined,
+    today
+      ? {hour: 'numeric', minute: '2-digit'}
+      : {weekday: 'short', hour: 'numeric', minute: '2-digit'},
+  )
+}
+
+function statusText(g: PanelGame) {
+  if (g.status === 'halftime') return 'Half'
+  if (g.status === 'live') return [g.period, g.clock].filter(Boolean).join(' ')
+  if (g.status === 'final') return g.period ? `Final/${g.period}` : 'Final'
+  if (g.status === 'scheduled') return startText(g.startsAt)
+  return g.status[0].toUpperCase() + g.status.slice(1)
+}
+
+function SectionTitle({children}: {children: React.ReactNode}) {
+  const t = useTheme()
+  return (
+    <Text
+      style={[
+        a.text_xs,
+        a.font_semi_bold,
+        {textTransform: 'uppercase', letterSpacing: 0.5},
+        t.atoms.text_contrast_medium,
+      ]}>
+      {children}
+    </Text>
+  )
+}
+
+function Muted({children}: {children: React.ReactNode}) {
+  const t = useTheme()
+  return (
+    <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>{children}</Text>
+  )
+}
+
+function TextToggle({label, onPress}: {label: string; onPress: () => void}) {
+  const t = useTheme()
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      <Text
+        style={[a.text_xs, a.font_medium, {color: t.palette.primary_500}]}>
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
+function Logo({uri}: {uri?: string}) {
+  if (!uri) return <View style={{width: LOGO, height: LOGO}} />
+  return (
+    <Image
+      source={{uri}}
+      style={{width: LOGO, height: LOGO}}
+      contentFit="contain"
+      accessibilityIgnoresInvertColors
+    />
+  )
+}
+
+function SideRow({
+  side,
+  showScore,
+  winner,
+}: {
+  side: PanelSide
+  showScore: boolean
+  winner: boolean
+}) {
+  const t = useTheme()
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+      <Logo uri={side.logoUrl} />
+      <Text
+        numberOfLines={1}
+        style={[a.flex_1, a.text_sm, winner && a.font_semi_bold]}>
+        {side.rank ? (
+          <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+            {side.rank}{' '}
+          </Text>
+        ) : null}
+        {side.name}
+      </Text>
+      {showScore && (
+        <Text style={[a.text_sm, winner && a.font_semi_bold]}>
+          {side.score}
+        </Text>
+      )}
+    </View>
+  )
+}
+
+function ExpandedGame({game}: {game: PanelGame}) {
+  const {data, isError, isLoading} = usePanelGame(game.rkey, isLive(game))
+  if (data) return <ScoreboardGameCard game={data.record} />
+  if (isLoading) return <Muted><Trans>Loading…</Trans></Muted>
+  if (isError) {
+    return <Muted><Trans>Full scorecard isn't available for this game.</Trans></Muted>
+  }
+  return null
+}
+
+function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const [expanded, setExpanded] = useState(false)
+  const live = isLive(game)
+  const showScore = game.status !== 'scheduled'
+  const final = game.status === 'final'
+  return (
+    <View style={[a.gap_xs]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={l`${game.line}. Show the full scorecard`}
+        onPress={() => setExpanded(v => !v)}
+        style={[a.flex_row, a.align_center, a.gap_sm, {paddingVertical: 2}]}>
+        <View style={[a.flex_1, a.gap_2xs]}>
+          <SideRow
+            side={game.away}
+            showScore={showScore}
+            winner={final && game.away.score > game.home.score}
+          />
+          <SideRow
+            side={game.home}
+            showScore={showScore}
+            winner={final && game.home.score > game.away.score}
+          />
+        </View>
+        <View style={[{width: 64}, a.align_end]}>
+          {tag ? (
+            <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>{tag}</Text>
+          ) : null}
+          <Text
+            numberOfLines={2}
+            style={[
+              a.text_xs,
+              a.text_right,
+              live
+                ? [a.font_semi_bold, {color: t.palette.negative_500}]
+                : t.atoms.text_contrast_medium,
+            ]}>
+            {statusText(game)}
+          </Text>
+        </View>
+      </Pressable>
+      {expanded && <ExpandedGame game={game} />}
+    </View>
+  )
+}
+
+function StandingsTable({
+  table,
+}: {
+  table: NonNullable<PanelTeam['standings']>
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const [all, setAll] = useState(false)
+  const mineAt = table.rows.findIndex(r => r.mine)
+  const fits = table.rows.length <= STANDINGS_AROUND * 2 + 2
+  let rows: PanelStandingsRow[] = table.rows
+  if (!all && !fits) {
+    const from = Math.max(0, mineAt - STANDINGS_AROUND)
+    rows = table.rows.slice(from, from + STANDINGS_AROUND * 2 + 1)
+  }
+  return (
+    <View style={[a.gap_2xs]}>
+      <Text style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
+        {table.name}
+        {table.season ? ` · ${table.season}` : ''}
+      </Text>
+      {rows.map(r => (
+        <View
+          key={r.name}
+          style={[
+            a.flex_row,
+            a.align_center,
+            a.gap_xs,
+            a.rounded_xs,
+            {paddingHorizontal: 4, paddingVertical: 1},
+            r.mine && t.atoms.bg_contrast_50,
+          ]}>
+          <Text
+            style={[
+              a.text_xs,
+              {width: 18},
+              t.atoms.text_contrast_medium,
+            ]}>
+            {r.position}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[a.flex_1, a.text_xs, r.mine && a.font_semi_bold]}>
+            {r.name}
+          </Text>
+          <Text style={[a.text_xs, r.mine && a.font_semi_bold]}>{r.score}</Text>
+        </View>
+      ))}
+      {!fits && (
+        <TextToggle
+          label={all ? l`Show less` : l`Show full table`}
+          onPress={() => setAll(v => !v)}
+        />
+      )}
+    </View>
+  )
+}
+
+function TeamCard({fav}: {fav: FavoriteTeam}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const {data, isError} = usePanelTeam(fav.league, fav.team)
+  const name = data?.team.name || fav.name
+  return (
+    <View
+      style={[
+        a.gap_sm,
+        a.p_sm,
+        a.rounded_sm,
+        a.border,
+        t.atoms.border_contrast_low,
+      ]}>
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        <Logo uri={data?.team.logoUrl} />
+        <Text numberOfLines={1} style={[a.flex_1, a.text_sm, a.font_semi_bold]}>
+          {name}
+        </Text>
+        <Button
+          label={l`Remove ${name}`}
+          size="tiny"
+          variant="ghost"
+          color="secondary"
+          shape="round"
+          onPress={() => removeFavoriteTeam(fav.league, fav.team)}>
+          <ButtonIcon icon={TimesIcon} size="xs" />
+        </Button>
+      </View>
+      {isError && !data ? (
+        <Muted><Trans>Couldn't load this team.</Trans></Muted>
+      ) : data ? (
+        <>
+          {data.live ? <GameRow game={data.live} tag={l`Live`} /> : null}
+          {!data.live && data.last ? (
+            <GameRow game={data.last} tag={l`Last`} />
+          ) : null}
+          {data.next ? <GameRow game={data.next} tag={l`Next`} /> : null}
+          {data.standings ? <StandingsTable table={data.standings} /> : null}
+        </>
+      ) : (
+        <Muted><Trans>Loading…</Trans></Muted>
+      )}
+    </View>
+  )
+}
+
+type Candidate = FavoriteTeam & {leagueLabel?: string}
+
+function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const auth = useScorecardAuth()
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<Candidate[] | null>(null)
+  const [error, setError] = useState<string>()
+  const abort = useRef<AbortController | null>(null)
+
+  // Searches on Enter only: /search shares the composer's 10-a-minute limit.
+  const onSubmit = async () => {
+    const q = query.trim()
+    if (!q) return
+    abort.current?.abort()
+    const ctl = new AbortController()
+    abort.current = ctl
+    setError(undefined)
+    try {
+      const {games} = await searchScorecards(q, ctl.signal, auth)
+      const seen = new Map<string, Candidate>()
+      const words = q.toLowerCase().split(/\s+/)
+      const hits = (name: string) =>
+        words.some(w => name.toLowerCase().includes(w))
+      const first: Candidate[] = []
+      for (const g of games) {
+        if (g.kind !== 'game') continue
+        for (const s of [g.away, g.home]) {
+          if (!s?.abbreviation || !s.name) continue
+          const key = `${g.league}:${s.abbreviation}`
+          if (seen.has(key)) continue
+          const c = {
+            league: g.league,
+            team: s.abbreviation,
+            name: s.name,
+            leagueLabel: g.leagueLabel,
+          }
+          seen.set(key, c)
+          if (hits(s.name)) first.push(c)
+        }
+      }
+      setResults(first.length ? first : [...seen.values()])
+    } catch (e) {
+      if (!ctl.signal.aborted) setError(errorText(e))
+    }
+  }
+
+  return (
+    <View style={[a.gap_xs]}>
+      <TextInput
+        accessibilityLabel={l`Add a team`}
+        placeholder={l`Add a team, then press Enter`}
+        placeholderTextColor={t.atoms.text_contrast_low.color}
+        value={query}
+        onChangeText={v => {
+          setQuery(v)
+          if (!v) setResults(null)
+        }}
+        onSubmitEditing={onSubmit}
+        style={[
+          a.text_sm,
+          a.rounded_sm,
+          a.border,
+          a.px_sm,
+          a.py_xs,
+          t.atoms.text,
+          t.atoms.border_contrast_low,
+        ]}
+      />
+      {error ? <Muted>{error}</Muted> : null}
+      {results?.length === 0 && (
+        <Muted><Trans>No teams found.</Trans></Muted>
+      )}
+      {results?.map(c => {
+        const added = isFavorite(favorites, c.league, c.team)
+        return (
+          <View
+            key={`${c.league}:${c.team}`}
+            style={[a.flex_row, a.align_center, a.gap_xs]}>
+            <Text numberOfLines={1} style={[a.flex_1, a.text_sm]}>
+              {c.name}
+              <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                {c.leagueLabel ? `  ${c.leagueLabel}` : ''}
+              </Text>
+            </Text>
+            {added ? (
+              <Muted><Trans>Added</Trans></Muted>
+            ) : (
+              <Button
+                label={l`Add ${c.name}`}
+                size="tiny"
+                variant="ghost"
+                color="primary"
+                shape="round"
+                onPress={() =>
+                  addFavoriteTeam({
+                    league: c.league,
+                    team: c.team,
+                    name: c.name,
+                  })
+                }>
+                <ButtonIcon icon={PlusIcon} size="xs" />
+              </Button>
+            )}
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
+function groupByLeague(games: PanelGame[]) {
+  const groups = new Map<string, PanelGame[]>()
+  for (const g of games) {
+    const list = groups.get(g.leagueLabel)
+    if (list) list.push(g)
+    else groups.set(g.leagueLabel, [g])
+  }
+  return [...groups.entries()]
+}
+
+function GameGroups({games}: {games: PanelGame[]}) {
+  const t = useTheme()
+  const groups = useMemo(() => groupByLeague(games), [games])
+  return (
+    <>
+      {groups.map(([label, list]) => (
+        <View key={label} style={[a.gap_xs]}>
+          <Text
+            style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
+            {label}
+          </Text>
+          {list.map(g => (
+            <GameRow key={g.rkey} game={g} />
+          ))}
+        </View>
+      ))}
+    </>
+  )
+}
+
+function Collapsible({title, games}: {title: string; games: PanelGame[]}) {
+  const {t: l} = useLingui()
+  const [all, setAll] = useState(false)
+  if (!games.length) return null
+  return (
+    <View style={[a.gap_sm]}>
+      <SectionTitle>{title}</SectionTitle>
+      <GameGroups games={all ? games : games.slice(0, LIST_LIMIT)} />
+      {games.length > LIST_LIMIT && (
+        <TextToggle
+          label={all ? l`Show less` : l`Show all ${games.length}`}
+          onPress={() => setAll(v => !v)}
+        />
+      )}
+    </View>
+  )
+}
+
+function BoardCard({board}: {board: PanelBoard}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const [all, setAll] = useState(false)
+  const rows = all ? board.rows : board.rows.slice(0, BOARD_LIMIT)
+  return (
+    <View style={[a.gap_2xs]}>
+      <Text style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
+        {board.leagueLabel}
+      </Text>
+      <Text numberOfLines={1} style={[a.text_sm, a.font_semi_bold]}>
+        {board.name}
+      </Text>
+      {rows.map((r, i) => (
+        <View
+          key={`${r.name}-${i}`}
+          style={[a.flex_row, a.align_center, a.gap_xs]}>
+          <Text
+            style={[a.text_xs, {width: 24}, t.atoms.text_contrast_medium]}>
+            {r.position}
+          </Text>
+          <Text numberOfLines={1} style={[a.flex_1, a.text_xs]}>
+            {r.name}
+          </Text>
+          <Text style={[a.text_xs]}>{r.score}</Text>
+        </View>
+      ))}
+      {board.rows.length > BOARD_LIMIT && (
+        <TextToggle
+          label={all ? l`Show less` : l`Show more`}
+          onPress={() => setAll(v => !v)}
+        />
+      )}
+    </View>
+  )
+}
+
+export function SportsPanel() {
+  const {t: l} = useLingui()
+  const favorites = useFavoriteTeams()
+  const {data, isError, error} = usePanelLive()
+  return (
+    <View style={[a.gap_lg]}>
+      <View style={[a.gap_sm]}>
+        <SectionTitle><Trans>My teams</Trans></SectionTitle>
+        {favorites.map(f => (
+          <TeamCard key={`${f.league}:${f.team}`} fav={f} />
+        ))}
+        <AddTeam favorites={favorites} />
+      </View>
+
+      <View style={[a.gap_sm]}>
+        <SectionTitle><Trans>Live now</Trans></SectionTitle>
+        {isError && !data ? (
+          <Muted>{errorText(error)}</Muted>
+        ) : !data ? (
+          <Muted><Trans>Loading…</Trans></Muted>
+        ) : data.live.length ? (
+          <GameGroups games={data.live} />
+        ) : (
+          <Muted><Trans>No games are live right now.</Trans></Muted>
+        )}
+      </View>
+
+      {data?.leaderboards.length ? (
+        <View style={[a.gap_sm]}>
+          <SectionTitle><Trans>Leaderboards</Trans></SectionTitle>
+          {data.leaderboards.map(b => (
+            <BoardCard key={b.rkey} board={b} />
+          ))}
+        </View>
+      ) : null}
+
+      {data ? <Collapsible title={l`Coming up`} games={data.upcoming} /> : null}
+      {data ? <Collapsible title={l`Final`} games={data.finals} /> : null}
+    </View>
+  )
+}

@@ -45,6 +45,7 @@ export type CommonNavigatorParams = {
   ModerationInteractionSettings: undefined
   ModerationVerificationSettings: undefined
   Settings: undefined
+  Sports: undefined
   Profile: {name: string; hideBackButton?: boolean; tab?: string}
   ProfileFollowers: {name: string}
   ProfileFollows: {name: string}

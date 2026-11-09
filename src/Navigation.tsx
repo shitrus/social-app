@@ -70,6 +70,7 @@ import {CommunityGuidelinesScreen} from '#/view/screens/CommunityGuidelines'
 import {CopyrightPolicyScreen} from '#/view/screens/CopyrightPolicy'
 import {DebugModScreen} from '#/view/screens/DebugMod'
 import {FeedsScreen} from '#/view/screens/Feeds'
+import {SportsScreen} from '#/features/sports/SportsScreen'
 import {ListsScreen} from '#/view/screens/Lists'
 import {ModerationBlockedAccounts} from '#/view/screens/ModerationBlockedAccounts'
 import {ModerationModlistsScreen} from '#/view/screens/ModerationModlists'
@@ -198,6 +199,11 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="AtmosphereActivityList"
         getComponent={() => AtmosphereActivityListScreen}
         options={{title: title(msg`Activity`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Sports"
+        getComponent={() => SportsScreen}
+        options={{title: title(msg`Sports`)}}
       />
       <Stack.Screen
         name="Lists"

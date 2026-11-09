@@ -7,6 +7,8 @@ import {useNavigation} from '@react-navigation/native'
 
 import {FEEDBACK_FORM_URL, HELP_DESK_URL} from '#/lib/constants'
 import {useSession} from '#/state/session'
+import {SportsPanel} from '#/features/sports/SportsPanel'
+import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {DesktopFeeds} from '#/view/shell/desktop/Feeds'
 import {DesktopSearch} from '#/view/shell/desktop/Search'
@@ -19,6 +21,9 @@ import {
   web,
 } from '#/alf'
 import {AppLanguageDropdown} from '#/components/AppLanguageDropdown'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
+import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {ProgressGuideList} from '#/components/ProgressGuide/List'
@@ -42,11 +47,62 @@ function useWebQueryParams() {
   return params
 }
 
+function SportsColumn({
+  gutters,
+  width,
+  centerColumnOffset,
+}: {
+  gutters: ReturnType<typeof useGutters>
+  width: number
+  centerColumnOffset: boolean
+}) {
+  const {_} = useLingui()
+  return (
+    <View
+      style={[
+        gutters,
+        a.gap_md,
+        a.pr_2xs,
+        web({
+          position: 'fixed',
+          left: '50%',
+          transform: [
+            {
+              translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
+            },
+            ...a.scrollbar_offset.transform,
+          ],
+          width: width + gutters.paddingLeft + 2,
+          height: '100vh',
+        }),
+      ]}>
+      <View style={[a.flex_row, a.align_center, a.justify_between]}>
+        <Text style={[a.text_lg, a.font_bold]}>
+          <Trans>Sports</Trans>
+        </Text>
+        <Button
+          label={_(msg`Close Sports`)}
+          size="small"
+          variant="ghost"
+          color="secondary"
+          shape="round"
+          onPress={toggleSportsPanel}>
+          <ButtonIcon icon={TimesIcon} />
+        </Button>
+      </View>
+      <View style={[a.flex_1, web({overflowY: 'auto'}), {paddingRight: 6}]}>
+        <SportsPanel />
+      </View>
+    </View>
+  )
+}
+
 export function DesktopRightNav({routeName}: {routeName: string}) {
   const t = useTheme()
   const {_} = useLingui()
   const {hasSession, currentAccount} = useSession()
   const logoVariant = useLogoVariant()
+  const sportsOpen = useSportsPanelOpen()
   const gutters = useGutters(['base', 0, 'base', 'wide'])
   const isSearchScreen = routeName === 'Search'
   const isMessagesRelatedScreen = routeName.startsWith('Messages')
@@ -62,6 +118,10 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   }
 
   const width = centerColumnOffset ? 250 : 300
+
+  if (sportsOpen) {
+    return <SportsColumn gutters={gutters} width={width} centerColumnOffset={centerColumnOffset} />
+  }
 
   return (
     <View
@@ -86,6 +146,19 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
         }),
       ]}>
       {!isSearchScreen && <DesktopSearch />}
+
+      <Button
+        label={_(msg`Open Sports`)}
+        size="small"
+        variant="ghost"
+        color="secondary"
+        style={[a.justify_start]}
+        onPress={toggleSportsPanel}>
+        <ButtonIcon icon={TrophyIcon} />
+        <ButtonText>
+          <Trans>Sports</Trans>
+        </ButtonText>
+      </Button>
 
       {hasSession && (
         <>

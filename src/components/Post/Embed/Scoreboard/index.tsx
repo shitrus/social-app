@@ -19,6 +19,7 @@ import {LeaderboardBody} from './LeaderboardBody'
 import {
   type Attachment,
   type Competitor,
+  type Game,
   type GameView,
   type LeaderboardView,
 } from './types'
@@ -152,6 +153,22 @@ export function ScoreboardEmbed({
  * is always drawn, with or without the toggle, so every card is the same
  * height whatever the sport or state.
  */
+/** A game's card drawn from a record already in hand (the Sports panel). */
+export function ScoreboardGameCard({game}: {game: Game}) {
+  const t = useTheme()
+  const view: GameView = {...game, isSnapshot: false}
+  const repo = {did: ''}
+  return (
+    <View
+      style={[a.w_full, a.rounded_lg, a.border, t.atoms.border_contrast_low]}>
+      <Header game={view} />
+      <TeamRow game={view} side="away" repo={repo} />
+      <TeamRow game={view} side="home" repo={repo} />
+      <StatusLine game={view} />
+    </View>
+  )
+}
+
 function CardFrame({
   link,
   alt,

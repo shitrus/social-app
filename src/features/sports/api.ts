@@ -1,0 +1,138 @@
+/*
+ * Read-only data for the Sports panel, from the score bot's /panel endpoints.
+ * Queries only run while the panel is mounted, and react-query's refetch
+ * interval stops when the tab is hidden.
+ */
+
+import {useMemo} from 'react'
+import {useQuery} from '@tanstack/react-query'
+
+import {type ScorecardAuth, scorecardCall} from '#/lib/scorecard'
+import {usePdsClient, useSession} from '#/state/session'
+import {type Game} from '#/components/Post/Embed/Scoreboard/types'
+
+export type PanelSide = {
+  name: string
+  abbreviation?: string
+  score: number
+  rank?: number
+  record?: string
+  color?: string
+  logoUrl?: string
+}
+export type PanelGame = {
+  kind: 'game'
+  rkey: string
+  league: string
+  leagueLabel: string
+  gameId: string
+  status: string
+  startsAt: string
+  period?: string
+  clock?: string
+  line: string
+  title: string
+  away: PanelSide
+  home: PanelSide
+}
+export type PanelBoard = {
+  kind: 'leaderboard'
+  rkey: string
+  league: string
+  leagueLabel: string
+  status: string
+  startsAt: string
+  name: string
+  venue?: string
+  line: string
+  rows: {
+    position?: string | number
+    name: string
+    score?: string
+    detail?: string
+  }[]
+}
+export type PanelLive = {
+  feedAt: string | null
+  live: PanelGame[]
+  finals: PanelGame[]
+  upcoming: PanelGame[]
+  leaderboards: PanelBoard[]
+}
+export type PanelStandingsRow = {
+  position?: string | number
+  name: string
+  shortName?: string
+  score?: string
+  detail?: string
+  points?: number
+  mine: boolean
+}
+export type PanelTeam = {
+  feedAt: string | null
+  league: string
+  leagueLabel: string
+  team: {name: string; abbreviation: string; logoUrl?: string}
+  live: PanelGame | null
+  last: PanelGame | null
+  next: PanelGame | null
+  standings: {
+    rkey: string
+    league: string
+    name: string
+    season?: string
+    rows: PanelStandingsRow[]
+  } | null
+}
+
+const LIVE_POLL = 30e3
+const TEAM_POLL = 60e3
+
+export function useScorecardAuth(): ScorecardAuth | undefined {
+  const client = usePdsClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did
+  return useMemo(() => (did ? {client, did} : undefined), [client, did])
+}
+
+export function usePanelLive() {
+  const auth = useScorecardAuth()
+  return useQuery({
+    queryKey: ['sports-panel', 'live'],
+    queryFn: ({signal}) =>
+      scorecardCall<PanelLive>('/panel/live', {signal}, auth),
+    refetchInterval: LIVE_POLL,
+    staleTime: 15e3,
+  })
+}
+
+export function usePanelTeam(league: string, team: string) {
+  const auth = useScorecardAuth()
+  return useQuery({
+    queryKey: ['sports-panel', 'team', league, team],
+    queryFn: ({signal}) =>
+      scorecardCall<PanelTeam>(
+        `/panel/team?${new URLSearchParams({league, team})}`,
+        {signal},
+        auth,
+      ),
+    refetchInterval: TEAM_POLL,
+    staleTime: 30e3,
+  })
+}
+
+export function usePanelGame(rkey: string, live: boolean) {
+  const auth = useScorecardAuth()
+  return useQuery({
+    queryKey: ['sports-panel', 'game', rkey],
+    queryFn: ({signal}) =>
+      scorecardCall<{record: Game}>(
+        `/panel/game?${new URLSearchParams({rkey})}`,
+        {signal},
+        auth,
+      ),
+    refetchInterval: live ? LIVE_POLL : false,
+    staleTime: 15e3,
+    retry: false,
+  })
+}

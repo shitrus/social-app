@@ -12,6 +12,7 @@ export const router = new Router<AllNavigatableRoutes>({
   Atmosphere: '/atmosphere',
   AtmosphereActivityList: '/atmosphere/activity',
   Feeds: '/feeds',
+  Sports: '/sports',
   Notifications: '/notifications',
   NotificationsActivityList: '/notifications/activity',
   LegacyNotificationSettings: '/notifications/settings',
