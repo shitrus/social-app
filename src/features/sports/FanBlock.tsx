@@ -1,0 +1,660 @@
+/*
+ * "Fans" block in the Sports panel's game view: who is watching and rooting for
+ * whom, the fan rating, and the viewer's own check-in and rating.
+ *
+ * Reads come from sports-index (getGameSocial). Writes go to the viewer's own
+ * repo as com.professorbutts.sports.checkin / .rating with validate: false,
+ * since those lexicons aren't published yet. One check-in and one rating per
+ * game: the uri we created is remembered on this device and later saves update
+ * it with putRecord instead of creating a second record.
+ */
+
+import {useState} from 'react'
+import {Pressable, TextInput, View} from 'react-native'
+import {AtUri} from '@atproto/syntax'
+import {Trans, useLingui} from '@lingui/react/macro'
+import {useQueryClient} from '@tanstack/react-query'
+
+import {SCORE_BOT_DID} from '#/lib/scorecard'
+import {usePdsClient, useSession} from '#/state/session'
+import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
+import {Text} from '#/components/Typography'
+import {com} from '#/lexicons'
+import {
+  type FanReview,
+  type GameSocial,
+  gameSocialKey,
+  type PanelGame,
+  useGameSocial,
+} from './api'
+
+const CHECKIN = 'com.professorbutts.sports.checkin'
+const RATING = 'com.professorbutts.sports.rating'
+const GAME = 'com.professorbutts.sports.game'
+const REVIEW_MAX = 300
+
+type Where = 'home' | 'venue' | 'bar' | 'online'
+type Side = 'away' | 'home' | 'neutral'
+type Watched = 'live' | 'replay' | 'highlights' | 'venue'
+
+export function gameUri(rkey: string) {
+  return `at://${SCORE_BOT_DID}/${GAME}/${rkey}`
+}
+
+/* --- the viewer's own record uris, per account and game, on this device --- */
+
+const MINE_KEY = 'sportsPanel.fanRecords'
+let mineCache: Record<string, string> | undefined
+
+function mineAll(): Record<string, string> {
+  if (mineCache) return mineCache
+  try {
+    const raw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(MINE_KEY)
+        : null
+    mineCache = raw ? JSON.parse(raw) : {}
+  } catch {
+    mineCache = {}
+  }
+  return mineCache!
+}
+function mineGet(did: string, collection: string, subject: string) {
+  return mineAll()[`${did} ${collection} ${subject}`]
+}
+function mineSet(
+  did: string,
+  collection: string,
+  subject: string,
+  uri: string,
+) {
+  const all = mineAll()
+  all[`${did} ${collection} ${subject}`] = uri
+  try {
+    localStorage.setItem(MINE_KEY, JSON.stringify(all))
+  } catch {}
+}
+
+type FanRecord = {[k: string]: string | number | boolean}
+
+function useSaveFanRecord() {
+  const client = usePdsClient()
+  const {currentAccount} = useSession()
+  const queryClient = useQueryClient()
+  return async (
+    collection: `${string}.${string}.${string}`,
+    subject: string,
+    record: FanRecord,
+  ) => {
+    const did = currentAccount?.did
+    if (!did) throw new Error('Sign in first')
+    const body = {$type: collection, ...record}
+    const existing = mineGet(did, collection, subject)
+    let uri: string
+    if (existing) {
+      const res = await client.call(com.atproto.repo.putRecord, {
+        repo: did,
+        collection,
+        rkey: new AtUri(existing).rkey,
+        record: body,
+        validate: false,
+      })
+      uri = res.uri
+    } else {
+      const res = await client.call(com.atproto.repo.createRecord, {
+        repo: did,
+        collection,
+        record: body,
+        validate: false,
+      })
+      uri = res.uri
+    }
+    mineSet(did, collection, subject, uri)
+    // The indexer picks the record up from Jetstream within a second or two.
+    setTimeout(() => {
+      void queryClient.invalidateQueries({queryKey: gameSocialKey(subject)})
+    }, 2500)
+    return uri
+  }
+}
+
+/* --- small pieces --- */
+
+function MutedText({children}: {children: React.ReactNode}) {
+  const t = useTheme()
+  return (
+    <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>{children}</Text>
+  )
+}
+
+function Chip({
+  label,
+  selected,
+  disabled,
+  onPress,
+}: {
+  label: string
+  selected: boolean
+  disabled?: boolean
+  onPress: () => void
+}) {
+  const t = useTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{selected, disabled}}
+      accessibilityLabel={label}
+      accessibilityHint=""
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        a.rounded_full,
+        a.border,
+        {paddingHorizontal: 8, paddingVertical: 2, opacity: disabled ? 0.4 : 1},
+        selected
+          ? {
+              backgroundColor: t.palette.primary_500,
+              borderColor: t.palette.primary_500,
+            }
+          : t.atoms.border_contrast_low,
+      ]}>
+      <Text
+        style={[
+          a.text_xs,
+          a.font_medium,
+          selected ? {color: t.palette.white} : t.atoms.text,
+        ]}>
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
+function ChipRow({children}: {children: React.ReactNode}) {
+  return <View style={[a.flex_row, a.flex_wrap, a.gap_xs]}>{children}</View>
+}
+
+function starText(stars10: number) {
+  const v = stars10 / 2
+  return `★ ${Number.isInteger(v) ? v : v.toFixed(1)}`
+}
+
+/** Five stars; tap a star for a whole star, tap it again for a half. */
+function StarPicker({
+  value,
+  onChange,
+}: {
+  value: number
+  onChange: (v: number) => void
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_2xs]}>
+      {[1, 2, 3, 4, 5].map(n => {
+        const full = n * 2
+        // A half star shows as a coloured outline; the number beside says 3.5.
+        const fill = value >= full ? '★' : '☆'
+        return (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={l`${n} stars`}
+            accessibilityHint={l`Tap again for a half star`}
+            onPress={() => onChange(value === full ? full - 1 : full)}
+            hitSlop={4}>
+            <Text
+              style={[
+                {fontSize: 20, lineHeight: 24},
+                value >= full - 1
+                  ? {color: t.palette.yellow}
+                  : t.atoms.text_contrast_low,
+              ]}>
+              {fill}
+            </Text>
+          </Pressable>
+        )
+      })}
+      {value ? (
+        <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+          {' '}
+          {value / 2}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/* --- summary --- */
+
+function teamLabel(team: string, game: PanelGame, social: GameSocial) {
+  const ev = social.event
+  if (ev?.away_team === team) return game.away.abbreviation || game.away.name
+  if (ev?.home_team === team) return game.home.abbreviation || game.home.name
+  const slug = team.split('/').pop() || team
+  return slug.split('-').pop()!.toUpperCase()
+}
+
+function Summary({game, social}: {game: PanelGame; social: GameSocial}) {
+  const {t: l} = useLingui()
+  const c = social.checkins
+  const parts: string[] = []
+  const watching = (c?.watching ?? 0) + (social.sidelineWatching || 0)
+  if (watching) parts.push(l`${watching} watching`)
+  for (const r of c?.rootingFor ?? []) {
+    const team = teamLabel(r.team, game, social)
+    parts.push(l`${r.count} for ${team}`)
+  }
+  if (c?.atVenue) parts.push(l`${c.atVenue} at the game`)
+  const r = social.ratings
+  return (
+    <View style={[a.gap_2xs]}>
+      <Text style={[a.text_sm]}>
+        {parts.length ? parts.join(' · ') : l`No fans checked in yet.`}
+      </Text>
+      {r && r.count && r.average != null ? (
+        <Text style={[a.text_sm, a.font_medium]}>
+          {starText(r.average)}{' '}
+          <Text style={[a.text_xs]}>
+            {r.count === 1 ? l`(1 rating)` : l`(${r.count} ratings)`}
+          </Text>
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/* --- check-in --- */
+
+function CheckinForm({
+  game,
+  social,
+  subject,
+}: {
+  game: PanelGame
+  social: GameSocial
+  subject: string
+}) {
+  const {t: l} = useLingui()
+  const save = useSaveFanRecord()
+  const {currentAccount} = useSession()
+  const had = currentAccount?.did
+    ? !!mineGet(currentAccount.did, CHECKIN, subject)
+    : false
+  const [open, setOpen] = useState(false)
+  const [side, setSide] = useState<Side>('neutral')
+  const [where, setWhere] = useState<Where>('home')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(had)
+  const [error, setError] = useState<string>()
+  const awayRef = social.event?.away_team || undefined
+  const homeRef = social.event?.home_team || undefined
+  const away = game.away.abbreviation || game.away.name
+  const home = game.home.abbreviation || game.home.name
+
+  const onSave = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const rootingFor =
+        side === 'away' ? awayRef : side === 'home' ? homeRef : undefined
+      const record: FanRecord = {
+        subject,
+        where,
+        createdAt: new Date().toISOString(),
+      }
+      if (rootingFor) record.rootingFor = rootingFor
+      await save(CHECKIN, subject, record)
+      setDone(true)
+      setOpen(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!currentAccount) return null
+  if (!open) {
+    return (
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+        <Button
+          label={done ? l`Update check-in` : l`I'm watching`}
+          size="tiny"
+          variant="solid"
+          color={done ? 'secondary' : 'primary'}
+          onPress={() => setOpen(true)}>
+          <ButtonText>
+            {done ? (
+              <Trans>Update check-in</Trans>
+            ) : (
+              <Trans>I'm watching</Trans>
+            )}
+          </ButtonText>
+        </Button>
+        {done ? (
+          <MutedText>
+            <Trans>You're checked in.</Trans>
+          </MutedText>
+        ) : null}
+      </View>
+    )
+  }
+  return (
+    <View style={[a.gap_xs]}>
+      <MutedText>
+        <Trans>Rooting for</Trans>
+      </MutedText>
+      <ChipRow>
+        <Chip
+          label={away}
+          selected={side === 'away'}
+          disabled={!awayRef}
+          onPress={() => setSide('away')}
+        />
+        <Chip
+          label={home}
+          selected={side === 'home'}
+          disabled={!homeRef}
+          onPress={() => setSide('home')}
+        />
+        <Chip
+          label={l`Neutral`}
+          selected={side === 'neutral'}
+          onPress={() => setSide('neutral')}
+        />
+      </ChipRow>
+      <MutedText>
+        <Trans>Where</Trans>
+      </MutedText>
+      <ChipRow>
+        <Chip
+          label={l`Home`}
+          selected={where === 'home'}
+          onPress={() => setWhere('home')}
+        />
+        <Chip
+          label={l`At the game`}
+          selected={where === 'venue'}
+          onPress={() => setWhere('venue')}
+        />
+        <Chip
+          label={l`Bar`}
+          selected={where === 'bar'}
+          onPress={() => setWhere('bar')}
+        />
+        <Chip
+          label={l`Online`}
+          selected={where === 'online'}
+          onPress={() => setWhere('online')}
+        />
+      </ChipRow>
+      {!awayRef || !homeRef ? (
+        <MutedText>
+          <Trans>Team picks open once this game is in the fan index.</Trans>
+        </MutedText>
+      ) : null}
+      {error ? <MutedText>{error}</MutedText> : null}
+      <View style={[a.flex_row, a.gap_xs]}>
+        <Button
+          label={l`Save check-in`}
+          size="tiny"
+          variant="solid"
+          color="primary"
+          disabled={busy}
+          onPress={onSave}>
+          <ButtonText>
+            <Trans>Save</Trans>
+          </ButtonText>
+        </Button>
+        <Button
+          label={l`Cancel`}
+          size="tiny"
+          variant="ghost"
+          color="secondary"
+          onPress={() => setOpen(false)}>
+          <ButtonText>
+            <Trans>Cancel</Trans>
+          </ButtonText>
+        </Button>
+      </View>
+    </View>
+  )
+}
+
+/* --- rating (final games only) --- */
+
+function RatingForm({subject}: {subject: string}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const save = useSaveFanRecord()
+  const {currentAccount} = useSession()
+  const had = currentAccount?.did
+    ? !!mineGet(currentAccount.did, RATING, subject)
+    : false
+  const [open, setOpen] = useState(false)
+  const [stars, setStars] = useState(0)
+  const [review, setReview] = useState('')
+  const [spoilers, setSpoilers] = useState(false)
+  const [watched, setWatched] = useState<Watched>('live')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(had)
+  const [error, setError] = useState<string>()
+
+  const onSave = async () => {
+    if (!stars) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      const record: FanRecord = {
+        subject,
+        stars,
+        watched,
+        createdAt: new Date().toISOString(),
+      }
+      const text = review.trim().slice(0, REVIEW_MAX)
+      if (text) record.review = text
+      if (spoilers) record.spoilers = true
+      await save(RATING, subject, record)
+      setDone(true)
+      setOpen(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!currentAccount) return null
+  if (!open) {
+    return (
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+        <Button
+          label={done ? l`Update your rating` : l`Rate this game`}
+          size="tiny"
+          variant="solid"
+          color={done ? 'secondary' : 'primary'}
+          onPress={() => setOpen(true)}>
+          <ButtonText>
+            {done ? (
+              <Trans>Update your rating</Trans>
+            ) : (
+              <Trans>Rate this game</Trans>
+            )}
+          </ButtonText>
+        </Button>
+        {done ? (
+          <MutedText>
+            <Trans>Rated.</Trans>
+          </MutedText>
+        ) : null}
+      </View>
+    )
+  }
+  return (
+    <View style={[a.gap_xs]}>
+      <StarPicker value={stars} onChange={setStars} />
+      <TextInput
+        accessibilityLabel={l`Short review`}
+        accessibilityHint={l`Up to 300 characters`}
+        placeholder={l`Short review (optional)`}
+        placeholderTextColor={t.atoms.text_contrast_low.color}
+        value={review}
+        onChangeText={setReview}
+        maxLength={REVIEW_MAX}
+        multiline
+        style={[
+          a.text_sm,
+          a.rounded_sm,
+          a.border,
+          a.px_sm,
+          a.py_xs,
+          {minHeight: 48},
+          t.atoms.text,
+          t.atoms.border_contrast_low,
+        ]}
+      />
+      <MutedText>
+        {review.length}/{REVIEW_MAX}
+      </MutedText>
+      <MutedText>
+        <Trans>Watched</Trans>
+      </MutedText>
+      <ChipRow>
+        <Chip
+          label={l`Live`}
+          selected={watched === 'live'}
+          onPress={() => setWatched('live')}
+        />
+        <Chip
+          label={l`Replay`}
+          selected={watched === 'replay'}
+          onPress={() => setWatched('replay')}
+        />
+        <Chip
+          label={l`Highlights`}
+          selected={watched === 'highlights'}
+          onPress={() => setWatched('highlights')}
+        />
+        <Chip
+          label={l`At the game`}
+          selected={watched === 'venue'}
+          onPress={() => setWatched('venue')}
+        />
+      </ChipRow>
+      <Chip
+        label={spoilers ? l`☑ Contains spoilers` : l`☐ Contains spoilers`}
+        selected={spoilers}
+        onPress={() => setSpoilers(v => !v)}
+      />
+      {error ? <MutedText>{error}</MutedText> : null}
+      <View style={[a.flex_row, a.gap_xs]}>
+        <Button
+          label={l`Save rating`}
+          size="tiny"
+          variant="solid"
+          color="primary"
+          disabled={busy || !stars}
+          onPress={onSave}>
+          <ButtonText>
+            <Trans>Save</Trans>
+          </ButtonText>
+        </Button>
+        <Button
+          label={l`Cancel`}
+          size="tiny"
+          variant="ghost"
+          color="secondary"
+          onPress={() => setOpen(false)}>
+          <ButtonText>
+            <Trans>Cancel</Trans>
+          </ButtonText>
+        </Button>
+      </View>
+    </View>
+  )
+}
+
+function Review({r}: {r: FanReview}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const [show, setShow] = useState(!r.spoilers)
+  return (
+    <View style={[a.gap_2xs]}>
+      <Text style={[a.text_xs, a.font_medium]}>
+        {starText(r.stars)}
+        {r.watched ? (
+          <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+            {`  ${r.watched}`}
+          </Text>
+        ) : null}
+      </Text>
+      {show ? (
+        <Text style={[a.text_xs]}>{r.review}</Text>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={l`Show review with spoilers`}
+          accessibilityHint=""
+          onPress={() => setShow(true)}>
+          <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
+            <Trans>Contains spoilers. Tap to show.</Trans>
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+/* --- the block --- */
+
+export function FanBlock({game, live}: {game: PanelGame; live: boolean}) {
+  const t = useTheme()
+  const subject = gameUri(game.rkey)
+  const {data, isError} = useGameSocial(subject, live)
+  const final = game.status === 'final'
+  const reviews = data?.ratings?.reviews ?? []
+  return (
+    <View
+      style={[
+        a.gap_sm,
+        a.p_sm,
+        a.rounded_sm,
+        a.border,
+        t.atoms.border_contrast_low,
+      ]}>
+      <Text
+        style={[
+          a.text_xs,
+          a.font_semi_bold,
+          {textTransform: 'uppercase', letterSpacing: 0.5},
+          t.atoms.text_contrast_medium,
+        ]}>
+        <Trans>Fans</Trans>
+      </Text>
+      {data ? (
+        <Summary game={game} social={data} />
+      ) : isError ? (
+        <MutedText>
+          <Trans>Fan activity isn't available right now.</Trans>
+        </MutedText>
+      ) : (
+        <MutedText>
+          <Trans>Loading…</Trans>
+        </MutedText>
+      )}
+      {data ? (
+        <CheckinForm game={game} social={data} subject={subject} />
+      ) : null}
+      {final ? <RatingForm subject={subject} /> : null}
+      {final && reviews.length ? (
+        <View style={[a.gap_xs]}>
+          {reviews.map(r => (
+            <Review key={r.uri} r={r} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  )
+}

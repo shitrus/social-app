@@ -121,6 +121,74 @@ export function usePanelTeam(league: string, team: string) {
   })
 }
 
+/*
+ * Fan check-ins and ratings, read from the sports-index service (Caddy serves it
+ * same-origin at /sports-index/* on bsky-dev, behind Tinyauth). Read-only: the
+ * records themselves are written by this app to the viewer's own repo.
+ */
+export const SPORTS_INDEX = '/sports-index'
+
+export type FanEvent = {
+  uri: string
+  kind: string
+  status?: string
+  home_team?: string | null
+  away_team?: string | null
+  home_name?: string | null
+  away_name?: string | null
+}
+export type FanReview = {
+  uri: string
+  did: string
+  stars: number
+  review: string | null
+  watched?: string | null
+  spoilers: boolean
+  createdAt?: string | null
+}
+export type GameSocial = {
+  event: FanEvent | null
+  checkins: {
+    watching: number
+    atVenue: number
+    rootingFor: {team: string; count: number}[]
+  } | null
+  ratings: {count: number; average: number | null; reviews: FanReview[]} | null
+  sidelineWatching: number
+}
+
+export async function sportsIndexCall<T>(
+  nsid: string,
+  params: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const res = await fetch(
+    `${SPORTS_INDEX}/xrpc/${nsid}?${new URLSearchParams(params)}`,
+    {signal, credentials: 'same-origin'},
+  )
+  if (!res.ok) throw new Error(`sports-index ${res.status}`)
+  return (await res.json()) as T
+}
+
+export function gameSocialKey(uri: string) {
+  return ['sports-panel', 'social', uri]
+}
+
+export function useGameSocial(uri: string, live: boolean) {
+  return useQuery({
+    queryKey: gameSocialKey(uri),
+    queryFn: ({signal}) =>
+      sportsIndexCall<GameSocial>(
+        'com.professorbutts.sports.getGameSocial',
+        {uri},
+        signal,
+      ),
+    refetchInterval: live ? LIVE_POLL : false,
+    staleTime: 15e3,
+    retry: 1,
+  })
+}
+
 export function usePanelGame(rkey: string, live: boolean) {
   const auth = useScorecardAuth()
   return useQuery({

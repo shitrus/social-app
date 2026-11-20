@@ -16,11 +16,12 @@ import {
   type PanelSide,
   type PanelStandingsRow,
   type PanelTeam,
-  useScorecardAuth,
   usePanelGame,
   usePanelLive,
   usePanelTeam,
+  useScorecardAuth,
 } from './api'
+import {FanBlock} from './FanBlock'
 import {
   addFavoriteTeam,
   type FavoriteTeam,
@@ -83,8 +84,7 @@ function TextToggle({label, onPress}: {label: string; onPress: () => void}) {
   const t = useTheme()
   return (
     <Pressable accessibilityRole="button" onPress={onPress}>
-      <Text
-        style={[a.text_xs, a.font_medium, {color: t.palette.primary_500}]}>
+      <Text style={[a.text_xs, a.font_medium, {color: t.palette.primary_500}]}>
         {label}
       </Text>
     </Pressable>
@@ -136,13 +136,26 @@ function SideRow({
 }
 
 function ExpandedGame({game}: {game: PanelGame}) {
-  const {data, isError, isLoading} = usePanelGame(game.rkey, isLive(game))
-  if (data) return <ScoreboardGameCard game={data.record} />
-  if (isLoading) return <Muted><Trans>Loading…</Trans></Muted>
-  if (isError) {
-    return <Muted><Trans>Full scorecard isn't available for this game.</Trans></Muted>
-  }
-  return null
+  const live = isLive(game)
+  const {data, isError, isLoading} = usePanelGame(game.rkey, live)
+  return (
+    <View style={[a.gap_sm]}>
+      {data ? (
+        <ScoreboardGameCard game={data.record} />
+      ) : isLoading ? (
+        <Muted>
+          <Trans>Loading…</Trans>
+        </Muted>
+      ) : isError ? (
+        <Muted>
+          <Trans>Full scorecard isn't available for this game.</Trans>
+        </Muted>
+      ) : null}
+      {game.status !== 'scheduled' || live ? (
+        <FanBlock game={game} live={live} />
+      ) : null}
+    </View>
+  )
 }
 
 function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
@@ -193,11 +206,7 @@ function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
   )
 }
 
-function StandingsTable({
-  table,
-}: {
-  table: NonNullable<PanelTeam['standings']>
-}) {
+function StandingsTable({table}: {table: NonNullable<PanelTeam['standings']>}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const [all, setAll] = useState(false)
@@ -225,12 +234,7 @@ function StandingsTable({
             {paddingHorizontal: 4, paddingVertical: 1},
             r.mine && t.atoms.bg_contrast_50,
           ]}>
-          <Text
-            style={[
-              a.text_xs,
-              {width: 18},
-              t.atoms.text_contrast_medium,
-            ]}>
+          <Text style={[a.text_xs, {width: 18}, t.atoms.text_contrast_medium]}>
             {r.position}
           </Text>
           <Text
@@ -281,7 +285,9 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
         </Button>
       </View>
       {isError && !data ? (
-        <Muted><Trans>Couldn't load this team.</Trans></Muted>
+        <Muted>
+          <Trans>Couldn't load this team.</Trans>
+        </Muted>
       ) : data ? (
         <>
           {data.live ? <GameRow game={data.live} tag={l`Live`} /> : null}
@@ -292,7 +298,9 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
           {data.standings ? <StandingsTable table={data.standings} /> : null}
         </>
       ) : (
-        <Muted><Trans>Loading…</Trans></Muted>
+        <Muted>
+          <Trans>Loading…</Trans>
+        </Muted>
       )}
     </View>
   )
@@ -370,7 +378,9 @@ function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
       />
       {error ? <Muted>{error}</Muted> : null}
       {results?.length === 0 && (
-        <Muted><Trans>No teams found.</Trans></Muted>
+        <Muted>
+          <Trans>No teams found.</Trans>
+        </Muted>
       )}
       {results?.map(c => {
         const added = isFavorite(favorites, c.league, c.team)
@@ -385,7 +395,9 @@ function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
               </Text>
             </Text>
             {added ? (
-              <Muted><Trans>Added</Trans></Muted>
+              <Muted>
+                <Trans>Added</Trans>
+              </Muted>
             ) : (
               <Button
                 label={l`Add ${c.name}`}
@@ -475,8 +487,7 @@ function BoardCard({board}: {board: PanelBoard}) {
         <View
           key={`${r.name}-${i}`}
           style={[a.flex_row, a.align_center, a.gap_xs]}>
-          <Text
-            style={[a.text_xs, {width: 24}, t.atoms.text_contrast_medium]}>
+          <Text style={[a.text_xs, {width: 24}, t.atoms.text_contrast_medium]}>
             {r.position}
           </Text>
           <Text numberOfLines={1} style={[a.flex_1, a.text_xs]}>
@@ -502,7 +513,9 @@ export function SportsPanel() {
   return (
     <View style={[a.gap_lg]}>
       <View style={[a.gap_sm]}>
-        <SectionTitle><Trans>My teams</Trans></SectionTitle>
+        <SectionTitle>
+          <Trans>My teams</Trans>
+        </SectionTitle>
         {favorites.map(f => (
           <TeamCard key={`${f.league}:${f.team}`} fav={f} />
         ))}
@@ -510,21 +523,29 @@ export function SportsPanel() {
       </View>
 
       <View style={[a.gap_sm]}>
-        <SectionTitle><Trans>Live now</Trans></SectionTitle>
+        <SectionTitle>
+          <Trans>Live now</Trans>
+        </SectionTitle>
         {isError && !data ? (
           <Muted>{errorText(error)}</Muted>
         ) : !data ? (
-          <Muted><Trans>Loading…</Trans></Muted>
+          <Muted>
+            <Trans>Loading…</Trans>
+          </Muted>
         ) : data.live.length ? (
           <GameGroups games={data.live} />
         ) : (
-          <Muted><Trans>No games are live right now.</Trans></Muted>
+          <Muted>
+            <Trans>No games are live right now.</Trans>
+          </Muted>
         )}
       </View>
 
       {data?.leaderboards.length ? (
         <View style={[a.gap_sm]}>
-          <SectionTitle><Trans>Leaderboards</Trans></SectionTitle>
+          <SectionTitle>
+            <Trans>Leaderboards</Trans>
+          </SectionTitle>
           {data.leaderboards.map(b => (
             <BoardCard key={b.rkey} board={b} />
           ))}
