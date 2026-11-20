@@ -22,6 +22,7 @@ import {
   useScorecardAuth,
 } from './api'
 import {FanBlock} from './FanBlock'
+import {RankingsSection, useFollowerCount} from './Rankings'
 import {
   addFavoriteTeam,
   type FavoriteTeam,
@@ -259,7 +260,9 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const {data, isError} = usePanelTeam(fav.league, fav.team)
+  const {data: follows} = useFollowerCount(fav.league, fav.team)
   const name = data?.team.name || fav.name
+  const followers = follows?.followers
   return (
     <View
       style={[
@@ -274,6 +277,15 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
         <Text numberOfLines={1} style={[a.flex_1, a.text_sm, a.font_semi_bold]}>
           {name}
         </Text>
+        {followers !== undefined ? (
+          <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+            {followers === 1 ? (
+              <Trans>1 follower</Trans>
+            ) : (
+              <Trans>{followers} followers</Trans>
+            )}
+          </Text>
+        ) : null}
         <Button
           label={l`Remove ${name}`}
           size="tiny"
@@ -539,6 +551,13 @@ export function SportsPanel() {
             <Trans>No games are live right now.</Trans>
           </Muted>
         )}
+      </View>
+
+      <View style={[a.gap_sm]}>
+        <SectionTitle>
+          <Trans>Rankings</Trans>
+        </SectionTitle>
+        <RankingsSection />
       </View>
 
       {data?.leaderboards.length ? (
