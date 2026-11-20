@@ -59,7 +59,7 @@ export const RANK_LEAGUES: {key: string; label: string}[] = [
 export function teamUri(league: string, abbr: string) {
   return `at://${SCORE_BOT_DID}/${TEAM}/${league}-${abbr.toLowerCase()}`
 }
-function parseTeamUri(uri: string): {league: string; abbr: string} | null {
+export function parseTeamUri(uri: string): {league: string; abbr: string} | null {
   const m = /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9]+)$/i.exec(
     uri,
   )
@@ -86,10 +86,10 @@ type FanPoll = {
   ranking: {rank: number; subject: string; points: number; firstPlace: number}[]
 }
 
-const listsKey = (did?: string) => ['sports-panel', 'lists', did]
+export const listsKey = (did?: string) => ['sports-panel', 'lists', did]
 const pollKey = (league: string) => ['sports-panel', 'fanpoll', league]
 
-function useMyLists(did?: string) {
+export function useMyLists(did?: string) {
   return useQuery({
     queryKey: listsKey(did),
     enabled: !!did,

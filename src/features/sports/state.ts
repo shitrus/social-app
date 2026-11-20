@@ -1,6 +1,7 @@
 /*
  * The Sports panel's local settings: whether it's open and the favorite teams.
- * Kept in this browser only; nothing here is written to the account.
+ * Favorites are cached here; favorites.ts keeps them in the account as a
+ * #favorites list.
  */
 
 import {useSyncExternalStore} from 'react'
@@ -27,6 +28,13 @@ function write(key: string, value: unknown) {
   } catch {}
 }
 
+const storedFavorites = (() => {
+  try {
+    return globalThis.localStorage?.getItem(FAVORITES_KEY) != null
+  } catch {
+    return false
+  }
+})()
 let favorites = read<FavoriteTeam[]>(FAVORITES_KEY, DEFAULT_FAVORITES)
 let open = read<boolean>(OPEN_KEY, false)
 const listeners = new Set<() => void>()
@@ -49,6 +57,19 @@ export function toggleSportsPanel() {
 
 export function useFavoriteTeams() {
   return useSyncExternalStore(subscribe, () => favorites)
+}
+export function getFavoriteTeams() {
+  return favorites
+}
+/** False when the list is only the built-in default (nothing saved here yet). */
+export function hasStoredFavorites() {
+  return storedFavorites
+}
+/** Replace the cache, e.g. with the repo's #favorites list. */
+export function setFavoriteTeams(list: FavoriteTeam[]) {
+  favorites = list
+  write(FAVORITES_KEY, favorites)
+  emit()
 }
 export function isFavorite(list: FavoriteTeam[], league: string, team: string) {
   return list.some(f => f.league === league && f.team === team)

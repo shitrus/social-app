@@ -22,14 +22,9 @@ import {
   useScorecardAuth,
 } from './api'
 import {FanBlock} from './FanBlock'
+import {useFavoriteActions, useFavoritesSync} from './favorites'
 import {RankingsSection, useFollowerCount} from './Rankings'
-import {
-  addFavoriteTeam,
-  type FavoriteTeam,
-  isFavorite,
-  removeFavoriteTeam,
-  useFavoriteTeams,
-} from './state'
+import {type FavoriteTeam, isFavorite, useFavoriteTeams} from './state'
 
 const LOGO = 18
 const LIST_LIMIT = 6
@@ -261,6 +256,7 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
   const {t: l} = useLingui()
   const {data, isError} = usePanelTeam(fav.league, fav.team)
   const {data: follows} = useFollowerCount(fav.league, fav.team)
+  const actions = useFavoriteActions()
   const name = data?.team.name || fav.name
   const followers = follows?.followers
   return (
@@ -292,7 +288,7 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
           variant="ghost"
           color="secondary"
           shape="round"
-          onPress={() => removeFavoriteTeam(fav.league, fav.team)}>
+          onPress={() => void actions.remove(fav).catch(() => {})}>
           <ButtonIcon icon={TimesIcon} size="xs" />
         </Button>
       </View>
@@ -324,6 +320,7 @@ function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const auth = useScorecardAuth()
+  const actions = useFavoriteActions()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Candidate[] | null>(null)
   const [error, setError] = useState<string>()
@@ -418,11 +415,9 @@ function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
                 color="primary"
                 shape="round"
                 onPress={() =>
-                  addFavoriteTeam({
-                    league: c.league,
-                    team: c.team,
-                    name: c.name,
-                  })
+                  void actions
+                    .add({league: c.league, team: c.team, name: c.name})
+                    .catch(() => {})
                 }>
                 <ButtonIcon icon={PlusIcon} size="xs" />
               </Button>
@@ -521,6 +516,7 @@ function BoardCard({board}: {board: PanelBoard}) {
 export function SportsPanel() {
   const {t: l} = useLingui()
   const favorites = useFavoriteTeams()
+  useFavoritesSync()
   const {data, isError, error} = usePanelLive()
   return (
     <View style={[a.gap_lg]}>
