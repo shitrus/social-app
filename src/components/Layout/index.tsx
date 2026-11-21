@@ -31,6 +31,7 @@ import {
 } from '#/components/Layout/const'
 import {ScrollbarOffsetContext} from '#/components/Layout/context'
 import {IS_IPAD, IS_WEB} from '#/env'
+import {SHIFTED_CENTER} from '#/features/sports/column/const'
 
 export * from '#/components/Layout/const'
 export * as Header from '#/components/Layout/Header'
@@ -247,7 +248,8 @@ const WebCenterBorders = memo(function LayoutWebCenterBorders() {
         t.atoms.border_contrast_low,
         web({
           width: 602,
-          left: '50%',
+          // moves left when the Sports feed column is showing
+          left: SHIFTED_CENTER,
           transform: [
             {translateX: '-50%'},
             {translateX: centerColumnOffset ? CENTER_COLUMN_OFFSET : 0},

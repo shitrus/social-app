@@ -38,6 +38,7 @@ import {SignupQueued} from '#/screens/SignupQueued'
 import {atoms as a, useLayoutBreakpoints} from '#/alf'
 import {PolicyUpdateOverlay} from '#/components/PolicyUpdateOverlay'
 import {IS_NATIVE, IS_WEB} from '#/env'
+import {SportsFeedColumn} from '#/features/sports/column/SportsFeedColumn'
 import {BottomBarWeb} from './bottom-bar/BottomBarWeb'
 import {DesktopLeftNav} from './desktop/LeftNav'
 import {DesktopRightNav} from './desktop/RightNav'
@@ -207,6 +208,7 @@ function NativeStackNavigator({
             <DesktopLeftNav routeName={activeRoute.name} />
           )}
           {!isMobile && <DesktopRightNav routeName={activeRoute.name} />}
+          {!isMobile && <SportsFeedColumn routeName={activeRoute.name} />}
         </>
       )}
 

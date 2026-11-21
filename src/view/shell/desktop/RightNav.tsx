@@ -7,8 +7,6 @@ import {useNavigation} from '@react-navigation/native'
 
 import {FEEDBACK_FORM_URL, HELP_DESK_URL} from '#/lib/constants'
 import {useSession} from '#/state/session'
-import {SportsPanel} from '#/features/sports/SportsPanel'
-import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {DesktopFeeds} from '#/view/shell/desktop/Feeds'
 import {DesktopSearch} from '#/view/shell/desktop/Search'
@@ -29,6 +27,14 @@ import {InlineLinkText} from '#/components/Link'
 import {ProgressGuideList} from '#/components/ProgressGuide/List'
 import {Text} from '#/components/Typography'
 import {SidebarLiveEventFeedsBanner} from '#/features/liveEvents/components/SidebarLiveEventFeedsBanner'
+import {SHIFTED_RIGHT} from '#/features/sports/column/const'
+import {useSportsColumnFits} from '#/features/sports/column/layout'
+import {
+  setSportsColumnOpen,
+  useSportsColumnOpen,
+} from '#/features/sports/column/state'
+import {SportsPanel} from '#/features/sports/SportsPanel'
+import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 
 function useWebQueryParams() {
   const navigation = useNavigation()
@@ -65,7 +71,7 @@ function SportsColumn({
         a.pr_2xs,
         web({
           position: 'fixed',
-          left: '50%',
+          left: SHIFTED_RIGHT,
           transform: [
             {
               translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
@@ -103,6 +109,8 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   const {hasSession, currentAccount} = useSession()
   const logoVariant = useLogoVariant()
   const sportsOpen = useSportsPanelOpen()
+  const sportsColumnFits = useSportsColumnFits()
+  const sportsColumnOpen = useSportsColumnOpen()
   const gutters = useGutters(['base', 0, 'base', 'wide'])
   const isSearchScreen = routeName === 'Search'
   const isMessagesRelatedScreen = routeName.startsWith('Messages')
@@ -131,7 +139,8 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
         a.pr_2xs,
         web({
           position: 'fixed',
-          left: '50%',
+          // moves right of the Sports feed column when it's showing
+          left: SHIFTED_RIGHT,
           transform: [
             {
               translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
@@ -159,6 +168,21 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
           <Trans>Sports</Trans>
         </ButtonText>
       </Button>
+
+      {hasSession && sportsColumnFits && !sportsColumnOpen && (
+        <Button
+          label={_(msg`Show the sports feed column`)}
+          size="small"
+          variant="ghost"
+          color="secondary"
+          style={[a.justify_start]}
+          onPress={() => setSportsColumnOpen(true)}>
+          <ButtonIcon icon={TrophyIcon} />
+          <ButtonText>
+            <Trans>Sports feed column</Trans>
+          </ButtonText>
+        </Button>
+      )}
 
       {hasSession && (
         <>

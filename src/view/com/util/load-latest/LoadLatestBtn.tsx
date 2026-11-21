@@ -15,6 +15,7 @@ import {ArrowTop_Stroke2_Corner0_Rounded as ArrowIcon} from '#/components/icons/
 import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
 import {SubtleHover} from '#/components/SubtleHover'
 import {IS_NATIVE} from '#/env'
+import {SHIFTED_50VW} from '#/features/sports/column/const'
 
 export function LoadLatestBtn({
   onPress,
@@ -109,12 +110,13 @@ export function LoadLatestBtn({
 
 const styles = StyleSheet.create({
   loadLatestInline: {
-    left: web('calc(50vw - 282px)'),
+    // SHIFTED_50VW is 50vw, less the Sports feed column's shift when it shows
+    left: web(`calc(${SHIFTED_50VW} - 282px)`),
   },
   loadLatestInlineOffset: {
     left: web(`calc(50vw - 282px + ${CENTER_COLUMN_OFFSET}px)`),
   },
   loadLatestOutOfLine: {
-    left: web('calc(50vw - 382px)'),
+    left: web(`calc(${SHIFTED_50VW} - 382px)`),
   },
 })
