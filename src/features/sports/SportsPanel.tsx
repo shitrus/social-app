@@ -316,7 +316,7 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
 
 type Candidate = FavoriteTeam & {leagueLabel?: string}
 
-function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
+export function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const auth = useScorecardAuth()

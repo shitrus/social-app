@@ -5,7 +5,7 @@
  * posts and scoreboard embeds look the same as in the main feed.
  */
 
-import {useCallback, useEffect, useRef} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
@@ -18,9 +18,13 @@ import {type ListMethods} from '#/view/com/util/List'
 import {SplitViewProvider} from '#/screens/Messages/components/splitView/context'
 import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import {Text} from '#/components/Typography'
+import {useFavoriteActions, useFavoritesSync} from '../favorites'
+import {AddTeam} from '../SportsPanel'
+import {type FavoriteTeam, useFavoriteTeams} from '../state'
 import {
   applySportsColumnLayout,
   SHIFTED_CENTER,
@@ -54,6 +58,16 @@ function SportsFeedColumnInner() {
   const {t: l} = useLingui()
   const feedKey = useSportsColumnFeed()
   const scrollElRef = useRef<ListMethods>(null)
+  const [adding, setAdding] = useState(false)
+  const {hasSession} = useSession()
+  // pull the account's #favorites list into the shared cache (once per
+  // account; the Sports panel does the same when it's open)
+  useFavoritesSync()
+
+  const openAddTeam = useCallback(() => {
+    setSportsColumnFeed('myteams')
+    setAdding(true)
+  }, [])
 
   const scrollToTop = useCallback(() => {
     scrollElRef.current?.scrollToOffset({animated: true, offset: 0})
@@ -113,6 +127,17 @@ function SportsFeedColumnInner() {
             label={l`My teams`}
           />
         </View>
+        {hasSession ? (
+          <Button
+            label={l`Add a team to My teams`}
+            size="small"
+            variant="ghost"
+            color="secondary"
+            shape="round"
+            onPress={openAddTeam}>
+            <ButtonIcon icon={PlusIcon} />
+          </Button>
+        ) : null}
         <Button
           label={l`Close the sports feed column`}
           size="small"
@@ -123,12 +148,16 @@ function SportsFeedColumnInner() {
           <ButtonIcon icon={TimesIcon} />
         </Button>
       </View>
+      {feedKey === 'myteams' && hasSession ? (
+        <MyTeamsBar adding={adding} setAdding={setAdding} />
+      ) : null}
       <View style={[a.flex_1, {minHeight: 0}]}>
         <ErrorBoundary renderError={() => <ColumnError />}>
           <SportsFeed
             key={feedKey}
             feedKey={feedKey}
             scrollElRef={scrollElRef}
+            onAddTeam={hasSession ? openAddTeam : undefined}
           />
         </ErrorBoundary>
       </View>
@@ -159,20 +188,103 @@ function FeedTab({
   )
 }
 
+/**
+ * The My teams strip: your teams as chips (x removes one) and an Add team
+ * search. Uses the Sports panel's own favorites cache and add/remove, so the
+ * panel, this strip and the account's #favorites list stay in step.
+ */
+function MyTeamsBar({
+  adding,
+  setAdding,
+}: {
+  adding: boolean
+  setAdding: (v: boolean) => void
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const favorites = useFavoriteTeams()
+  const actions = useFavoriteActions()
+  return (
+    <View
+      style={[
+        a.px_md,
+        a.py_sm,
+        a.gap_sm,
+        a.border_b,
+        t.atoms.border_contrast_low,
+      ]}>
+      <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_xs]}>
+        {favorites.map(f => (
+          <TeamChip
+            key={`${f.league}:${f.team}`}
+            fav={f}
+            onRemove={() => void actions.remove(f).catch(() => {})}
+          />
+        ))}
+        <Button
+          label={adding ? l`Done adding teams` : l`Add a team`}
+          size="tiny"
+          variant={adding ? 'solid' : 'outline'}
+          color="primary"
+          shape="rectangular"
+          onPress={() => setAdding(!adding)}>
+          {adding ? null : <ButtonIcon icon={PlusIcon} size="xs" />}
+          <ButtonText>{adding ? l`Done` : l`Add team`}</ButtonText>
+        </Button>
+      </View>
+      {adding ? <AddTeam favorites={favorites} /> : null}
+    </View>
+  )
+}
+
+function TeamChip({fav, onRemove}: {fav: FavoriteTeam; onRemove: () => void}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View
+      style={[
+        a.flex_row,
+        a.align_center,
+        a.rounded_full,
+        a.border,
+        a.pl_sm,
+        t.atoms.border_contrast_medium,
+      ]}>
+      <Text style={[a.text_xs, a.font_semi_bold]} numberOfLines={1}>
+        {fav.name}
+      </Text>
+      <Text style={[a.text_xs, a.pl_xs, t.atoms.text_contrast_medium]}>
+        {fav.league.toUpperCase()}
+      </Text>
+      <Button
+        label={l`Remove ${fav.name} from my teams`}
+        size="tiny"
+        variant="ghost"
+        color="secondary"
+        shape="round"
+        onPress={onRemove}>
+        <ButtonIcon icon={TimesIcon} size="xs" />
+      </Button>
+    </View>
+  )
+}
+
 function SportsFeed({
   feedKey,
   scrollElRef,
+  onAddTeam,
 }: {
   feedKey: SportsFeedKey
   scrollElRef: React.RefObject<ListMethods | null>
+  onAddTeam?: () => void
 }) {
   const {hasSession} = useSession()
   const feedFeedback = useFeedFeedback(undefined, hasSession)
   const feed: FeedDescriptor = `feedgen|${SPORTS_FEEDS[feedKey]}`
 
   const renderEmptyState = useCallback(
-    () => <EmptyState feedKey={feedKey} />,
-    [feedKey],
+    () => <EmptyState feedKey={feedKey} onAddTeam={onAddTeam} />,
+    [feedKey, onAddTeam],
   )
 
   return (
@@ -194,9 +306,16 @@ function SportsFeed({
   )
 }
 
-function EmptyState({feedKey}: {feedKey: SportsFeedKey}) {
+function EmptyState({
+  feedKey,
+  onAddTeam,
+}: {
+  feedKey: SportsFeedKey
+  onAddTeam?: () => void
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
+  const hasTeams = useFavoriteTeams().length > 0
   return (
     <View style={[a.p_xl, a.gap_md, a.align_center]}>
       {feedKey === 'live' ? (
@@ -219,17 +338,41 @@ function EmptyState({feedKey}: {feedKey: SportsFeedKey}) {
             </ButtonText>
           </Button>
         </>
-      ) : (
+      ) : hasTeams ? (
         <>
           <Text style={[a.text_md, a.font_bold, a.text_center]}>
-            <Trans>Nothing from your teams yet</Trans>
+            <Trans>No posts about your teams yet</Trans>
           </Text>
           <Text
             style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
             <Trans>
-              Add teams in the Sports panel and their posts show up here.
+              Posts about your teams and their games show up here as people
+              post them.
             </Trans>
           </Text>
+        </>
+      ) : (
+        <>
+          <Text style={[a.text_md, a.font_bold, a.text_center]}>
+            <Trans>Pick your teams</Trans>
+          </Text>
+          <Text
+            style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
+            <Trans>Add a team and posts about it show up here.</Trans>
+          </Text>
+          {onAddTeam ? (
+            <Button
+              label={l`Add a team`}
+              size="small"
+              variant="solid"
+              color="primary"
+              onPress={onAddTeam}>
+              <ButtonIcon icon={PlusIcon} />
+              <ButtonText>
+                <Trans>Add team</Trans>
+              </ButtonText>
+            </Button>
+          ) : null}
         </>
       )}
     </View>
