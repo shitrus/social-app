@@ -3,10 +3,13 @@
  * whom, the fan rating, and the viewer's own check-in and rating.
  *
  * Reads come from sports-index (getGameSocial). Writes go to the viewer's own
- * repo as com.professorbutts.sports.checkin / .rating with validate: false,
- * since those lexicons aren't published yet. One check-in and one rating per
- * game: the uri we created is remembered on this device and later saves update
- * it with putRecord instead of creating a second record.
+ * repo as com.professorbutts.sports.checkin / .rating with putRecord, record
+ * key = the game record's key, so there's one of each per fan per game and a
+ * second save replaces the first. Older records with TID keys still count
+ * (the indexer takes the newest per fan); a save removes this device's old one.
+ *
+ * Rooting picks use the game's team refs from the index, or, when the index
+ * hasn't got them, the bot's team uri scheme (<league>-<abbreviation>).
  */
 
 import {useState} from 'react'
@@ -28,6 +31,7 @@ import {
   type PanelGame,
   useGameSocial,
 } from './api'
+import {teamUri} from './Rankings'
 
 const CHECKIN = 'com.professorbutts.sports.checkin'
 const RATING = 'com.professorbutts.sports.rating'
@@ -90,25 +94,31 @@ function useSaveFanRecord() {
     const did = currentAccount?.did
     if (!did) throw new Error('Sign in first')
     const body = {$type: collection, ...record}
-    const existing = mineGet(did, collection, subject)
-    let uri: string
-    if (existing) {
-      const res = await client.call(com.atproto.repo.putRecord, {
-        repo: did,
-        collection,
-        rkey: new AtUri(existing).rkey,
-        record: body,
-        validate: false,
-      })
-      uri = res.uri
-    } else {
-      const res = await client.call(com.atproto.repo.createRecord, {
-        repo: did,
-        collection,
-        record: body,
-        validate: false,
-      })
-      uri = res.uri
+    // One per fan per game: the record key is the game record's key, so a
+    // second save replaces the first (the lexicons use key "any").
+    const rkey = new AtUri(subject).rkey
+    const res = await client.call(com.atproto.repo.putRecord, {
+      repo: did,
+      collection,
+      rkey,
+      record: body,
+      validate: false,
+    })
+    const uri = res.uri
+    // An older save from this device used a TID key: remove it so the fan
+    // doesn't keep two. The indexer counts the newest one either way.
+    const previous = mineGet(did, collection, subject)
+    if (previous && previous !== uri) {
+      try {
+        const old = new AtUri(previous)
+        if (old.host === did && old.collection === collection) {
+          await client.call(com.atproto.repo.deleteRecord, {
+            repo: did,
+            collection,
+            rkey: old.rkey,
+          })
+        }
+      } catch {}
     }
     mineSet(did, collection, subject, uri)
     // The indexer picks the record up from Jetstream within a second or two.
@@ -228,10 +238,21 @@ function StarPicker({
 
 /* --- summary --- */
 
+/** A side's team uri: the index's ref, else the bot's <league>-<abbr> uri. */
+function sideRef(game: PanelGame, social: GameSocial, side: 'home' | 'away') {
+  const fromIndex = social.event?.[`${side}_team`]
+  if (fromIndex) return fromIndex
+  const abbr = game[side].abbreviation
+  return abbr && /^[a-z0-9]+$/i.test(abbr) && game.league
+    ? teamUri(game.league, abbr)
+    : undefined
+}
+
 function teamLabel(team: string, game: PanelGame, social: GameSocial) {
-  const ev = social.event
-  if (ev?.away_team === team) return game.away.abbreviation || game.away.name
-  if (ev?.home_team === team) return game.home.abbreviation || game.home.name
+  if (sideRef(game, social, 'away') === team)
+    return game.away.abbreviation || game.away.name
+  if (sideRef(game, social, 'home') === team)
+    return game.home.abbreviation || game.home.name
   const slug = team.split('/').pop() || team
   return slug.split('-').pop()!.toUpperCase()
 }
@@ -288,8 +309,8 @@ function CheckinForm({
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(had)
   const [error, setError] = useState<string>()
-  const awayRef = social.event?.away_team || undefined
-  const homeRef = social.event?.home_team || undefined
+  const awayRef = sideRef(game, social, 'away')
+  const homeRef = sideRef(game, social, 'home')
   const away = game.away.abbreviation || game.away.name
   const home = game.home.abbreviation || game.home.name
 
@@ -390,11 +411,6 @@ function CheckinForm({
           onPress={() => setWhere('online')}
         />
       </ChipRow>
-      {!awayRef || !homeRef ? (
-        <MutedText>
-          <Trans>Team picks open once this game is in the fan index.</Trans>
-        </MutedText>
-      ) : null}
       {error ? <MutedText>{error}</MutedText> : null}
       <View style={[a.flex_row, a.gap_xs]}>
         <Button
