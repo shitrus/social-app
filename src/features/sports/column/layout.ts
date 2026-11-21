@@ -4,7 +4,6 @@
 
 import {useMediaQuery} from 'react-responsive'
 
-import {useSession} from '#/state/session'
 import {IS_WEB} from '#/env'
 import {SPORTS_COLUMN_MIN_WINDOW_WIDTH} from './const'
 import {useSportsColumnOpen} from './state'
@@ -19,6 +18,5 @@ export function useSportsColumnFits() {
 export function useSportsColumnVisible(routeName: string) {
   const fits = useSportsColumnFits()
   const open = useSportsColumnOpen()
-  const {hasSession} = useSession()
-  return fits && open && hasSession && !routeName.startsWith('Messages')
+  return fits && open && !routeName.startsWith('Messages')
 }

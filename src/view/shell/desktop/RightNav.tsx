@@ -169,7 +169,7 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
         </ButtonText>
       </Button>
 
-      {hasSession && sportsColumnFits && !sportsColumnOpen && (
+      {sportsColumnFits && !sportsColumnOpen && (
         <Button
           label={_(msg`Show the sports feed column`)}
           size="small"

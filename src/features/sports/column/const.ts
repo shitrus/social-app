@@ -9,7 +9,8 @@
  * variables on <html> while it's showing, and those fixed pieces read them:
  *
  * - SHIFT_VAR: how far the whole layout moves left, so the four columns stay
- *   centered together. The page flow moves with it via body padding-right.
+ *   centered together. The page flow moves with it via padding-right on the
+ *   app's #root element.
  * - PUSH_VAR: how far the right nav moves right, past the sports column.
  *
  * With the variables unset (column hidden, or native) everything falls back
@@ -40,14 +41,23 @@ export const SHIFTED_50VW = `(50vw - var(${SHIFT_VAR}, 0px))`
 export function applySportsColumnLayout(on: boolean) {
   if (typeof document === 'undefined' || !document.documentElement) return
   const root = document.documentElement
+  // the app's mount point; its page flow (center column, headers) centers in
+  // what's left after the padding. border-box keeps it from growing wider
+  // than the window.
+  const app = document.getElementById('root')
   if (on) {
     root.style.setProperty(SHIFT_VAR, `${SPORTS_COLUMN_SHIFT}px`)
     root.style.setProperty(PUSH_VAR, `${SPORTS_COLUMN_WIDTH + 1}px`)
-    // the page flow (center column, headers) centers in what's left
-    document.body.style.paddingRight = `${SPORTS_COLUMN_SHIFT * 2}px`
+    if (app) {
+      app.style.boxSizing = 'border-box'
+      app.style.paddingRight = `${SPORTS_COLUMN_SHIFT * 2}px`
+    }
   } else {
     root.style.removeProperty(SHIFT_VAR)
     root.style.removeProperty(PUSH_VAR)
-    document.body.style.paddingRight = ''
+    if (app) {
+      app.style.boxSizing = ''
+      app.style.paddingRight = ''
+    }
   }
 }
