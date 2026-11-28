@@ -25,6 +25,7 @@ import {Text} from '#/components/Typography'
 import {useFavoriteActions, useFavoritesSync} from '../favorites'
 import {AddTeam} from '../SportsPanel'
 import {type FavoriteTeam, useFavoriteTeams} from '../state'
+import {InSportsColumnContext} from '../WatchersRow'
 import {
   applySportsColumnLayout,
   SHIFTED_CENTER,
@@ -116,11 +117,7 @@ function SportsFeedColumnInner() {
           </ButtonText>
         </Button>
         <View style={[a.flex_1, a.flex_row, a.gap_xs, a.justify_end]}>
-          <FeedTab
-            feedKey="live"
-            active={feedKey === 'live'}
-            label={l`Live`}
-          />
+          <FeedTab feedKey="live" active={feedKey === 'live'} label={l`Live`} />
           <FeedTab
             feedKey="myteams"
             active={feedKey === 'myteams'}
@@ -291,16 +288,18 @@ function SportsFeed({
     // Inside a split-view context the list scrolls on its own, not the window
     <SplitViewProvider side="right">
       <FeedFeedbackProvider value={feedFeedback}>
-        <PostFeed
-          testID={`sportsColumnFeed-${feedKey}`}
-          style={[a.flex_1, {minHeight: 0}]}
-          enabled
-          feed={feed}
-          pollInterval={POLL_INTERVAL}
-          scrollElRef={scrollElRef}
-          renderEmptyState={renderEmptyState}
-          headerOffset={0}
-        />
+        <InSportsColumnContext.Provider value={true}>
+          <PostFeed
+            testID={`sportsColumnFeed-${feedKey}`}
+            style={[a.flex_1, {minHeight: 0}]}
+            enabled
+            feed={feed}
+            pollInterval={POLL_INTERVAL}
+            scrollElRef={scrollElRef}
+            renderEmptyState={renderEmptyState}
+            headerOffset={0}
+          />
+        </InSportsColumnContext.Provider>
       </FeedFeedbackProvider>
     </SplitViewProvider>
   )
@@ -346,8 +345,8 @@ function EmptyState({
           <Text
             style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
             <Trans>
-              Posts about your teams and their games show up here as people
-              post them.
+              Posts about your teams and their games show up here as people post
+              them.
             </Trans>
           </Text>
         </>

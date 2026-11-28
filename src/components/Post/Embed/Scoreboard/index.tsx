@@ -9,6 +9,7 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
+import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
 import {
   applyLeaderboardSnapshot,
@@ -72,6 +73,8 @@ export function ScoreboardEmbed({
   const {t: l} = useLingui()
   const [showLive, setShowLive] = useState(false)
   const {data: rec, isError, pds, did} = useScoreRecordQuery(attachment.game)
+  // Who's watching, under game cards in the sports column only.
+  const inColumn = useInSportsColumn()
 
   if (isError && !rec) return <>{fallback}</>
   if (!rec || !did || rec.kind !== attachment.kind) {
@@ -132,7 +135,7 @@ export function ScoreboardEmbed({
     return <>{fallback}</>
   }
 
-  return (
+  const card = (
     <CardFrame
       link={link}
       alt={alt}
@@ -145,6 +148,20 @@ export function ScoreboardEmbed({
       style={style}>
       {body}
     </CardFrame>
+  )
+  if (!inColumn || rec.kind !== 'game') return card
+  const status = rec.value.status
+  return (
+    <View style={[a.w_full, a.gap_xs]}>
+      {card}
+      <View style={[a.px_xs]}>
+        <WatchersRow
+          uri={attachment.game}
+          live={status === 'live' || status === 'halftime'}
+          enabled={status !== 'scheduled'}
+        />
+      </View>
+    </View>
   )
 }
 

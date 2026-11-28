@@ -21,10 +21,11 @@ import {
   usePanelTeam,
   useScorecardAuth,
 } from './api'
-import {FanBlock} from './FanBlock'
+import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
 import {RankingsSection, useFollowerCount} from './Rankings'
 import {type FavoriteTeam, isFavorite, useFavoriteTeams} from './state'
+import {WatchersRow} from './WatchersRow'
 
 const LOGO = 18
 const LIST_LIMIT = 6
@@ -197,6 +198,11 @@ function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
           </Text>
         </View>
       </Pressable>
+      <WatchersRow
+        uri={gameUri(game.rkey)}
+        live={live}
+        enabled={game.status !== 'scheduled'}
+      />
       {expanded && <ExpandedGame game={game} />}
     </View>
   )

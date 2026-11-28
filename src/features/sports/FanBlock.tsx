@@ -261,7 +261,10 @@ function Summary({game, social}: {game: PanelGame; social: GameSocial}) {
   const {t: l} = useLingui()
   const c = social.checkins
   const parts: string[] = []
-  const watching = (c?.watching ?? 0) + (social.sidelineWatching || 0)
+  // Newer sports-index counts each fan once across check-ins and Sideline.
+  const watching =
+    social.watchers?.total ??
+    (c?.watching ?? 0) + (social.sidelineWatching || 0)
   if (watching) parts.push(l`${watching} watching`)
   for (const r of c?.rootingFor ?? []) {
     const team = teamLabel(r.team, game, social)

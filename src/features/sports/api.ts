@@ -155,6 +155,37 @@ export type GameSocial = {
   } | null
   ratings: {count: number; average: number | null; reviews: FanReview[]} | null
   sidelineWatching: number
+  /** One per fan across our check-ins and Sideline (newer sports-index only). */
+  watchers?: Pick<
+    GameWatchers,
+    'total' | 'sources' | 'rooting' | 'neutral'
+  > | null
+}
+
+export type WatcherSide = 'home' | 'away'
+export type GameWatchers = {
+  uri: string
+  total: number
+  sources: {sideline: number; checkin: number}
+  watchers: {
+    did: string
+    handle: string | null
+    displayName: string | null
+    avatar: string | null
+    source: 'sideline' | 'checkin'
+    rootingFor: {
+      side: WatcherSide
+      abbr: string | null
+      name: string | null
+    } | null
+  }[]
+  rooting: {
+    side: WatcherSide
+    abbr: string | null
+    name: string | null
+    count: number
+  }[]
+  neutral: number
 }
 
 export async function sportsIndexCall<T>(
@@ -201,6 +232,26 @@ export function usePanelGame(rkey: string, live: boolean) {
       ),
     refetchInterval: live ? LIVE_POLL : false,
     staleTime: 15e3,
+    retry: false,
+  })
+}
+
+/** Who's watching a game: our check-ins plus Sideline's, one per fan (getGameWatchers). */
+export function useGameWatchers(
+  uri: string | undefined,
+  {enabled = true, live = false}: {enabled?: boolean; live?: boolean} = {},
+) {
+  return useQuery({
+    queryKey: ['sports-panel', 'watchers', uri],
+    queryFn: ({signal}) =>
+      sportsIndexCall<GameWatchers>(
+        'com.professorbutts.sports.getGameWatchers',
+        {uri: uri!},
+        signal,
+      ),
+    enabled: enabled && !!uri,
+    staleTime: 60e3,
+    refetchInterval: live ? 60e3 : false,
     retry: false,
   })
 }
