@@ -17,6 +17,8 @@ export type AwardView = {
   contestName: string | null
   imageAlt: string | null
   description: string | null
+  season: string | null
+  league: string | null
   status: string
   issuedAt: string | null
 }
@@ -41,6 +43,23 @@ export type ProfileBadge = {
   imageUrl: string
 }
 
+/** imageAlt when the award has one, otherwise built from its fields. */
+export function badgeAlt(award: AwardView): string {
+  if (award.imageAlt?.trim()) return award.imageAlt.trim()
+  const sentence = (v: string | null | undefined) => {
+    const x = v?.trim()
+    return x ? (/[.!?]$/.test(x) ? x : `${x}.`) : ''
+  }
+  const when = [award.league, award.season].filter(Boolean).join(' ')
+  return [
+    sentence(`Badge: ${award.title}`),
+    sentence(award.description),
+    sentence(when),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export function toProfileBadges(data: ActorBadges): ProfileBadge[] {
   const seen = new Set<string>()
   const out: ProfileBadge[] = []
@@ -58,7 +77,7 @@ export function toProfileBadges(data: ActorBadges): ProfileBadge[] {
       uri: award.uri,
       rkey,
       title: award.title,
-      alt: award.imageAlt || award.title,
+      alt: badgeAlt(award),
       issuedAt: award.issuedAt || '',
       pageUrl: base,
       imageUrl: `${base}/square.png`,

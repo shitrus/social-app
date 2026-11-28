@@ -66,7 +66,7 @@ function BadgeItem({badge}: {badge: ProfileBadge}) {
       accessibilityHint={l`Opens the badge page in a new tab`}
       onPress={() => void Linking.openURL(badge.pageUrl)}
       // @ts-expect-error web-only hover tooltip
-      title={badge.title}
+      title={badge.alt}
       style={[a.align_center, a.gap_2xs, {width: ITEM_WIDTH}]}>
       {({hovered, pressed}: {hovered?: boolean; pressed: boolean}) => (
         <>
