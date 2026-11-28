@@ -40,6 +40,7 @@ import {IS_IOS, IS_NATIVE} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {useActorStatus} from '#/features/liveNow'
 import {ProfileHeaderLinks} from '#/features/profileLinks'
+import {ProfileBadges} from '#/features/sports/badges/ProfileBadges'
 import {type app} from '#/lexicons'
 import {GermButton, isGermButtonShown} from '../components/GermButton'
 import {ProfileHeaderDisplayName} from './DisplayName'
@@ -175,6 +176,8 @@ let ProfileHeaderStandard = ({
                   ) : undefined
                 }
               />
+
+              <ProfileBadges did={profile.did} />
 
               {!isMe &&
                 !isBlockedUser &&
