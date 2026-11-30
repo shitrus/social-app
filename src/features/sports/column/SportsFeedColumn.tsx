@@ -9,7 +9,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {FeedFeedbackProvider, useFeedFeedback} from '#/state/feed-feedback'
+import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {type FeedDescriptor} from '#/state/queries/post-feed'
 import {useSession} from '#/state/session'
 import {PostFeed} from '#/view/com/posts/PostFeed'
@@ -276,7 +276,7 @@ function SportsFeed({
   onAddTeam?: () => void
 }) {
   const {hasSession} = useSession()
-  const feedFeedback = useFeedFeedback(undefined, hasSession)
+  const feedFeedback = useFeedFeedback(undefined, hasSession, 'feed')
   const feed: FeedDescriptor = `feedgen|${SPORTS_FEEDS[feedKey]}`
 
   const renderEmptyState = useCallback(
