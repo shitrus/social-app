@@ -13,8 +13,11 @@ export function useSportsColumnFits() {
   return IS_WEB && wide
 }
 
-/** True when the column should be on screen for this route. It's always there when it fits (Cyrus 2026-12-01). */
+/**
+ * True when the column should be on screen for this route: always on Home when the window fits it, nowhere else
+ * (Cyrus 2026-12-01). Other screens get the stock centered layout.
+ */
 export function useSportsColumnVisible(routeName: string) {
   const fits = useSportsColumnFits()
-  return fits && !routeName.startsWith('Messages')
+  return fits && routeName === 'Home'
 }
