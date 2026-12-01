@@ -6,7 +6,6 @@ import {useMediaQuery} from 'react-responsive'
 
 import {IS_WEB} from '#/env'
 import {SPORTS_COLUMN_MIN_WINDOW_WIDTH} from './const'
-import {useSportsColumnOpen} from './state'
 
 /** True when the window is wide enough for the column (web only). */
 export function useSportsColumnFits() {
@@ -14,9 +13,8 @@ export function useSportsColumnFits() {
   return IS_WEB && wide
 }
 
-/** True when the column should be on screen for this route. */
+/** True when the column should be on screen for this route. It's always there when it fits (Cyrus 2026-12-01). */
 export function useSportsColumnVisible(routeName: string) {
   const fits = useSportsColumnFits()
-  const open = useSportsColumnOpen()
-  return fits && open && !routeName.startsWith('Messages')
+  return fits && !routeName.startsWith('Messages')
 }

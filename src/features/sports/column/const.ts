@@ -17,14 +17,15 @@
  * to 0px, which is the stock layout.
  */
 
-export const SPORTS_COLUMN_WIDTH = 400
+/** Same width as the center column (Cyrus 2026-12-01: the two feed panels match). */
+export const SPORTS_COLUMN_WIDTH = 600
 /**
- * Left nav (240) + center column (602 with borders) + sports column (400) +
- * right nav (~336): about 1580px, plus a little air.
+ * Left nav (280) + center column (602 with borders) + sports column (601) +
+ * right nav (280): about 1763px, plus a little air. The two sidebars are the same width.
  */
-export const SPORTS_COLUMN_MIN_WINDOW_WIDTH = 1600
+export const SPORTS_COLUMN_MIN_WINDOW_WIDTH = 1780
 /** Half of (sports column + right nav - left nav), to keep it all centered. */
-export const SPORTS_COLUMN_SHIFT = 248
+export const SPORTS_COLUMN_SHIFT = 300
 
 export const SHIFT_VAR = '--sports-column-shift'
 export const PUSH_VAR = '--sports-column-push'

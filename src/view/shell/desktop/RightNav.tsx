@@ -28,11 +28,6 @@ import {ProgressGuideList} from '#/components/ProgressGuide/List'
 import {Text} from '#/components/Typography'
 import {SidebarLiveEventFeedsBanner} from '#/features/liveEvents/components/SidebarLiveEventFeedsBanner'
 import {SHIFTED_RIGHT} from '#/features/sports/column/const'
-import {useSportsColumnFits} from '#/features/sports/column/layout'
-import {
-  setSportsColumnOpen,
-  useSportsColumnOpen,
-} from '#/features/sports/column/state'
 import {SportsPanel} from '#/features/sports/SportsPanel'
 import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 
@@ -109,8 +104,6 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   const {hasSession, currentAccount} = useSession()
   const logoVariant = useLogoVariant()
   const sportsOpen = useSportsPanelOpen()
-  const sportsColumnFits = useSportsColumnFits()
-  const sportsColumnOpen = useSportsColumnOpen()
   const gutters = useGutters(['base', 0, 'base', 'wide'])
   const isSearchScreen = routeName === 'Search'
   const isMessagesRelatedScreen = routeName.startsWith('Messages')
@@ -125,10 +118,17 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
     return null
   }
 
-  const width = centerColumnOffset ? 250 : 300
+  // Sports fork: 250 + gutters = 280, the same as the left nav (Cyrus 2026-12-01: sidebars match)
+  const width = 250
 
   if (sportsOpen) {
-    return <SportsColumn gutters={gutters} width={width} centerColumnOffset={centerColumnOffset} />
+    return (
+      <SportsColumn
+        gutters={gutters}
+        width={width}
+        centerColumnOffset={centerColumnOffset}
+      />
+    )
   }
 
   return (
@@ -168,21 +168,6 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
           <Trans>Sports</Trans>
         </ButtonText>
       </Button>
-
-      {sportsColumnFits && !sportsColumnOpen && (
-        <Button
-          label={_(msg`Show the sports feed column`)}
-          size="small"
-          variant="ghost"
-          color="secondary"
-          style={[a.justify_start]}
-          onPress={() => setSportsColumnOpen(true)}>
-          <ButtonIcon icon={TrophyIcon} />
-          <ButtonText>
-            <Trans>Sports feed column</Trans>
-          </ButtonText>
-        </Button>
-      )}
 
       {hasSession && (
         <>

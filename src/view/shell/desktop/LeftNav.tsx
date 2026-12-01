@@ -112,11 +112,6 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {SHIFTED_CENTER} from '#/features/sports/column/const'
-import {useSportsColumnFits} from '#/features/sports/column/layout'
-import {
-  setSportsColumnOpen,
-  useSportsColumnOpen,
-} from '#/features/sports/column/state'
 import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
@@ -139,7 +134,8 @@ const NAV_ITEM_TO_TAB: Partial<
   settings: 'Settings',
 }
 
-export const LEFT_NAV_STANDARD_WIDTH = 240
+// Sports fork: 280, the same as the right nav (Cyrus 2026-12-01: sidebars match)
+export const LEFT_NAV_STANDARD_WIDTH = 280
 export const LEFT_NAV_MINIMAL_WIDTH = 80
 const LEFT_NAV_PWI_WIDTH = 245
 
@@ -615,13 +611,10 @@ function SportsNavItem({minimal}: {minimal: boolean}) {
   const navigation = useNavigation<NavigationProp>()
   const {rightNavVisible} = useLayoutBreakpoints()
   const open = useSportsPanelOpen()
-  // Cyrus 2026-12-01: on windows wide enough for it, Sports opens the feed column; otherwise the panel or screen
-  const columnFits = useSportsColumnFits()
-  const columnOpen = useSportsColumnOpen()
-  const selected = columnFits ? columnOpen : rightNavVisible && open
+  // The feed column is always there when it fits; this opens the Sports panel in the right sidebar (or the screen)
+  const selected = rightNavVisible && open
   const onPress = () => {
-    if (columnFits) setSportsColumnOpen(!columnOpen)
-    else if (rightNavVisible) toggleSportsPanel()
+    if (rightNavVisible) toggleSportsPanel()
     else navigation.navigate('Sports')
   }
   return (

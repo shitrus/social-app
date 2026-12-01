@@ -35,7 +35,6 @@ import {
 import {useSportsColumnVisible} from './layout'
 import {
   setSportsColumnFeed,
-  setSportsColumnOpen,
   SPORTS_FEEDS,
   type SportsFeedKey,
   useSportsColumnFeed,
@@ -137,15 +136,6 @@ function SportsFeedColumnInner() {
             <ButtonIcon icon={PlusIcon} />
           </Button>
         ) : null}
-        <Button
-          label={l`Close the sports feed column`}
-          size="small"
-          variant="ghost"
-          color="secondary"
-          shape="round"
-          onPress={() => setSportsColumnOpen(false)}>
-          <ButtonIcon icon={TimesIcon} />
-        </Button>
       </View>
       {feedKey === 'myteams' && hasSession ? (
         <MyTeamsBar adding={adding} setAdding={setAdding} />

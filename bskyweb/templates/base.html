@@ -109,6 +109,16 @@
       width: 100%;
       overflow-y: scroll;
     }
+
+    /* Sports fork (Cyrus 2026-12-01): no visible scrollbars anywhere; scrolling still works */
+    * {
+      scrollbar-width: none !important;
+    }
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
   </style>
   <script>
     const theme = localStorage.getItem('ALF_THEME')
