@@ -17,7 +17,6 @@ const BY_KEY: Record<string, Logo> = {
   },
   ccc: {
     logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2298.png',
-    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2298.png',
   },
   champ: {
     logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/24.png',

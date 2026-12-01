@@ -1,6 +1,5 @@
 import {useMemo, useRef, useState} from 'react'
 import {Pressable, TextInput, View} from 'react-native'
-import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {errorText, searchScorecards} from '#/lib/scorecard'
@@ -47,6 +46,7 @@ import {
   useFavoriteTeams,
   useSpoilerSettings,
 } from './state'
+import {TeamLogo} from './TeamLogo'
 import {WatchersRow} from './WatchersRow'
 
 const LOGO = 18
@@ -111,15 +111,7 @@ function TextToggle({label, onPress}: {label: string; onPress: () => void}) {
 }
 
 function Logo({uri}: {uri?: string}) {
-  if (!uri) return <View style={{width: LOGO, height: LOGO}} />
-  return (
-    <Image
-      source={{uri}}
-      style={{width: LOGO, height: LOGO}}
-      contentFit="contain"
-      accessibilityIgnoresInvertColors
-    />
-  )
+  return <TeamLogo uri={uri} size={LOGO} />
 }
 
 function SideRow({

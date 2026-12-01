@@ -1,6 +1,5 @@
 import {useState} from 'react'
 import {Pressable, type StyleProp, View, type ViewStyle} from 'react-native'
-import {Image} from 'expo-image'
 import {useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
@@ -10,6 +9,7 @@ import {SquareArrowTopRight_Stroke2_Corner0_Rounded as OpenIcon} from '#/compone
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {isCollegeLeague, LeagueLogo} from '#/features/sports/leagueLogos'
+import {TeamLogo} from '#/features/sports/TeamLogo'
 import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
 import {
@@ -451,17 +451,7 @@ function TeamRow({
       <View
         style={[a.rounded_full, {width: 4, height: 32, backgroundColor: color}]}
       />
-      {logo ? (
-        <Image
-          source={{uri: logo}}
-          style={{width: 32, height: 32}}
-          contentFit="contain"
-          accessibilityIgnoresInvertColors
-          alt={l`${teamName(team)} logo`}
-        />
-      ) : (
-        <View style={{width: 32, height: 32}} />
-      )}
+      <TeamLogo uri={logo} size={32} alt={l`${teamName(team)} logo`} />
       <View style={[a.flex_1, a.flex_row, a.align_baseline, a.gap_xs]}>
         {team.rank ? (
           <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
