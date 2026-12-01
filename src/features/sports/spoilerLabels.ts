@@ -1,5 +1,8 @@
 import {type Agent} from '@atproto/lex'
 
+import {favoriteKeys, isGameCovered, loadSpoilerSettings} from './spoilerRules'
+import {getFavoriteTeams, getSpoilerSettings} from './state'
+
 /**
  * Score spoiler labels straight from our labeler (@spoilers.professorbutts.com).
  *
@@ -151,6 +154,84 @@ async function fetchLabels(uris: string[]): Promise<SpoilerLabel[]> {
   return out
 }
 
+const ours = (x: unknown) =>
+  !!x &&
+  typeof x === 'object' &&
+  (x as {src?: unknown}).src === SPOILER_LABELER_DID
+
+const postGames = new Map<
+  string,
+  {at: number; games: {game: string; teams: string[]}[]}
+>()
+/** Which games (and team keys) posts are about, from the sports indexer on this site. */
+async function fetchPostGames(uris: string[]) {
+  const now = Date.now()
+  const missing = uris.filter(u => {
+    const c = postGames.get(u)
+    return !c || now - c.at > CACHE_MS
+  })
+  if (missing.length && typeof location !== 'undefined' && location.origin) {
+    for (let i = 0; i < missing.length; i += CHUNK) {
+      const part = missing.slice(i, i + CHUNK)
+      const ctl = new AbortController()
+      const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS)
+      try {
+        const res = await fetch(
+          `${location.origin}/sports-index/xrpc/com.professorbutts.sports.getPostGames?uris=${encodeURIComponent(part.join(','))}`,
+          {signal: ctl.signal},
+        )
+        if (!res.ok) continue
+        const body = (await res.json()) as {
+          posts?: {uri: string; games: {game: string; teams: string[]}[]}[]
+        }
+        for (const u of part) postGames.set(u, {at: now, games: []})
+        for (const p of body.posts ?? [])
+          postGames.set(p.uri, {at: now, games: p.games})
+      } catch {
+        // indexer slow or down: fall back to the mode alone
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    if (postGames.size > 5000) postGames.clear()
+  }
+  return (u: string) => postGames.get(u)?.games
+}
+
+/**
+ * Applies spoiler mode: takes our labeler's labels back off posts whose games aren't covered (not one of
+ * your teams in "my teams" mode, a game you chose to show, or mode off). Returns whether anything changed.
+ */
+async function scopeLabels(views: PostLike[]) {
+  const labeled = views.filter(
+    v => Array.isArray(v.labels) && v.labels.some(ours),
+  )
+  if (!labeled.length) return false
+  const settings = getSpoilerSettings()
+  if (settings.mode === 'all' && !settings.games.length) return false
+  const strip = (v: PostLike) => {
+    v.labels = (v.labels ?? []).filter(x => !ours(x))
+  }
+  if (settings.mode === 'off' && !settings.games.some(g => g.cover)) {
+    labeled.forEach(strip)
+    return true
+  }
+  const gamesOf = await fetchPostGames([...new Set(labeled.map(v => v.uri))])
+  const favs = favoriteKeys(getFavoriteTeams())
+  let changed = false
+  for (const v of labeled) {
+    const games = gamesOf(v.uri)
+    const covered = games?.length
+      ? games.some(g => isGameCovered(g.game, g.teams, settings, favs))
+      : settings.mode === 'all' // no game known: only "all games" covers it
+    if (!covered) {
+      strip(v)
+      changed = true
+    }
+  }
+  return changed
+}
+
 /** Wraps an appview agent so feed and thread responses carry our spoiler labels. */
 export function withSpoilerLabels(agent: Agent): Agent {
   return {
@@ -173,9 +254,14 @@ export function withSpoilerLabels(agent: Agent): Agent {
         const json = await res.clone().json()
         const views = collectPostViews(json)
         if (!views.length) return res
+        await loadSpoilerSettings(agent.did, p =>
+          agent.fetchHandler(p, {method: 'GET'}),
+        )
         const uris = [...new Set(views.map(v => v.uri))].slice(0, MAX_URIS)
         const labels = await fetchLabels(uris)
-        if (!labels.length || !mergeLabels(views, labels)) return res
+        let dirty = labels.length ? mergeLabels(views, labels) > 0 : false
+        dirty = (await scopeLabels(views)) || dirty
+        if (!dirty) return res
         const headers = new Headers(res.headers)
         headers.delete('content-length')
         headers.delete('content-encoding')

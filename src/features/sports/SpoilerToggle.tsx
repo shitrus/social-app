@@ -1,5 +1,5 @@
 import {View} from 'react-native'
-import {Trans, useLingui} from '@lingui/react/macro'
+import {useLingui} from '@lingui/react/macro'
 
 import {useLabelerSubscriptionMutation} from '#/state/queries/labeler'
 import {
@@ -8,17 +8,18 @@ import {
 } from '#/state/queries/preferences'
 import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
-import * as Toggle from '#/components/forms/Toggle'
+import * as SegmentedControl from '#/components/forms/SegmentedControl'
 import {Text} from '#/components/Typography'
 import {SPOILER_LABELER_DID} from './spoilerLabels'
+import {useSaveSpoilerSettings} from './spoilers'
+import {type SpoilerMode, useSpoilerSettings} from './state'
 
 const LABEL = 'score-spoiler'
 
 /**
- * One-tap spoiler mode. It is Bluesky's own moderation setting for our
- * labeler's "Score spoiler" label (warn = on, ignore = off), so it stays in
- * sync with Settings > Moderation and the official app. Turning it on
- * subscribes to @spoilers.professorbutts.com first if needed.
+ * Spoiler mode: off / my teams / all games (Cyrus 2026-12-01). The mode lives in the account's
+ * com.professorbutts.sports.spoilers record; this app covers posts per game from it. Bluesky's own setting
+ * for the labeler's "any league" label follows along (off = show, else warn), so other apps roughly agree.
  */
 export function SpoilerToggle() {
   const t = useTheme()
@@ -27,66 +28,77 @@ export function SpoilerToggle() {
   const {data: preferences} = usePreferencesQuery()
   const subscribe = useLabelerSubscriptionMutation()
   const setLabel = useSetContentLabelMutation()
+  const settings = useSpoilerSettings()
+  const save = useSaveSpoilerSettings()
   if (!hasSession || !preferences) return null
 
   const labeler = preferences.moderationPrefs.labelers.find(
     x => x.did === SPOILER_LABELER_DID,
   )
-  const saved = !!labeler && (labeler.labels[LABEL] ?? 'warn') !== 'ignore'
+  const active = !!labeler && (labeler.labels[LABEL] ?? 'warn') !== 'ignore'
+  const mode: SpoilerMode = active ? settings.mode : 'off'
   const busy = subscribe.isPending || setLabel.isPending
-  // show the switch where it is heading while the change saves
-  const on =
-    busy && setLabel.variables
-      ? setLabel.variables.visibility !== 'ignore'
-      : saved
 
-  const onChange = async (value: boolean) => {
+  const onChange = async (next: SpoilerMode) => {
     try {
-      if (value && !labeler) {
+      if (next !== 'off' && !labeler) {
         await subscribe.mutateAsync({did: SPOILER_LABELER_DID, subscribe: true})
       }
-      await setLabel.mutateAsync({
-        label: LABEL,
-        visibility: value ? 'warn' : 'ignore',
-        labelerDid: SPOILER_LABELER_DID,
-      })
+      if ((next === 'off') !== !active) {
+        await setLabel.mutateAsync({
+          label: LABEL,
+          visibility: next === 'off' ? 'ignore' : 'warn',
+          labelerDid: SPOILER_LABELER_DID,
+        })
+      }
+      if (next !== 'off') await save({...settings, mode: next})
     } catch {
-      // the switch falls back to the saved setting
+      // the control falls back to the saved setting
     }
   }
 
   return (
-    <Toggle.Item
-      type="checkbox"
-      name="sportsSpoilerMode"
-      label={l`Spoiler mode`}
-      value={on}
-      disabled={busy}
-      onChange={value => void onChange(value)}>
-      <View
-        style={[
-          a.flex_row,
-          a.align_center,
-          a.gap_md,
-          a.w_full,
-          a.p_md,
-          a.rounded_md,
-          t.atoms.bg_contrast_25,
-        ]}>
-        <View style={[a.flex_1, a.gap_2xs]}>
-          <Text style={[a.text_md, a.font_semi_bold]}>
-            <Trans>Spoiler mode</Trans>
-          </Text>
-          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-            {on ? (
-              <Trans>Posts with scores are covered until you tap.</Trans>
-            ) : (
-              <Trans>Scores show normally.</Trans>
-            )}
-          </Text>
-        </View>
-        <Toggle.Platform />
+    <View
+      style={[
+        a.gap_sm,
+        a.w_full,
+        a.p_md,
+        a.rounded_md,
+        t.atoms.bg_contrast_25,
+      ]}>
+      <View style={[a.gap_2xs]}>
+        <Text style={[a.text_md, a.font_semi_bold]}>{l`Spoiler mode`}</Text>
+        <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+          {mode === 'off'
+            ? l`Scores show normally.`
+            : mode === 'myTeams'
+              ? l`Posts with scores from your teams' games are covered until you tap.`
+              : l`Posts with scores from any game are covered until you tap.`}
+        </Text>
       </View>
-    </Toggle.Item>
+      <SegmentedControl.Root
+        label={l`Spoiler mode`}
+        type="radio"
+        size="small"
+        value={mode}
+        onChange={v => {
+          if (!busy) void onChange(v)
+        }}>
+        <SegmentedControl.Item value="off" label={l`Off`}>
+          <SegmentedControl.ItemText>{l`Off`}</SegmentedControl.ItemText>
+        </SegmentedControl.Item>
+        <SegmentedControl.Item value="myTeams" label={l`My teams`}>
+          <SegmentedControl.ItemText>{l`My teams`}</SegmentedControl.ItemText>
+        </SegmentedControl.Item>
+        <SegmentedControl.Item value="all" label={l`All games`}>
+          <SegmentedControl.ItemText>{l`All games`}</SegmentedControl.ItemText>
+        </SegmentedControl.Item>
+      </SegmentedControl.Root>
+      {mode !== 'off' && (
+        <Text style={[a.text_xs, t.atoms.text_contrast_low]}>
+          {l`Tap the eye on any game below to cover or show just that game.`}
+        </Text>
+      )}
+    </View>
   )
 }

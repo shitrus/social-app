@@ -99,3 +99,23 @@ export function toggleLeagueCollapsed(league: string) {
   write(COLLAPSED_KEY, collapsed)
   emit()
 }
+
+// Spoiler mode (Cyrus 2026-12-01): which games' score posts get covered. Cached here per device; spoilers.ts keeps
+// it in the account as a com.professorbutts.sports.spoilers record.
+export type SpoilerMode = 'off' | 'myTeams' | 'all'
+export type SpoilerGame = {game: string; cover: boolean}
+export type SpoilerSettings = {mode: SpoilerMode; games: SpoilerGame[]}
+const SPOILERS_KEY = 'sportsPanel.spoilers'
+const DEFAULT_SPOILERS: SpoilerSettings = {mode: 'myTeams', games: []}
+let spoilers = read<SpoilerSettings>(SPOILERS_KEY, DEFAULT_SPOILERS)
+export function useSpoilerSettings() {
+  return useSyncExternalStore(subscribe, () => spoilers)
+}
+export function getSpoilerSettings() {
+  return spoilers
+}
+export function setSpoilerSettings(next: SpoilerSettings) {
+  spoilers = next
+  write(SPOILERS_KEY, next)
+  emit()
+}

@@ -4,12 +4,18 @@ import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {errorText, searchScorecards} from '#/lib/scorecard'
+import {usePreferencesQuery} from '#/state/queries/preferences'
+import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
 import {
   ChevronBottom_Stroke2_Corner0_Rounded as ChevronDownIcon,
   ChevronRight_Stroke2_Corner0_Rounded as ChevronRightIcon,
 } from '#/components/icons/Chevron'
+import {
+  Eye_Stroke2_Corner0_Rounded as EyeIcon,
+  EyeSlash_Stroke2_Corner0_Rounded as EyeSlashIcon,
+} from '#/components/icons/Eye'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
@@ -29,6 +35,9 @@ import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
 import {labelWithoutEmoji, LeagueLogo} from './leagueLogos'
 import {RankingsSection, useFollowerCount} from './Rankings'
+import {SPOILER_LABELER_DID} from './spoilerLabels'
+import {favoriteKeys, isGameCovered, teamKey, toggledGame} from './spoilerRules'
+import {useSaveSpoilerSettings} from './spoilers'
 import {SpoilerToggle} from './SpoilerToggle'
 import {
   type FavoriteTeam,
@@ -36,6 +45,7 @@ import {
   toggleLeagueCollapsed,
   useCollapsedLeagues,
   useFavoriteTeams,
+  useSpoilerSettings,
 } from './state'
 import {WatchersRow} from './WatchersRow'
 
@@ -167,6 +177,49 @@ function ExpandedGame({game}: {game: PanelGame}) {
   )
 }
 
+/** Covers or shows one game's score posts, against what spoiler mode would do (only while spoiler mode is on). */
+function SpoilerEye({game}: {game: PanelGame}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const {hasSession} = useSession()
+  const settings = useSpoilerSettings()
+  const favorites = useFavoriteTeams()
+  const save = useSaveSpoilerSettings()
+  const {data: preferences} = usePreferencesQuery()
+  const subscribed = !!preferences?.moderationPrefs.labelers.some(
+    x => x.did === SPOILER_LABELER_DID,
+  )
+  if (!hasSession || !subscribed || settings.mode === 'off') return null
+  const uri = gameUri(game.rkey)
+  const teams = [game.away, game.home]
+    .filter(s => s?.abbreviation)
+    .map(s => teamKey(game.league, s.abbreviation as string))
+  const favs = favoriteKeys(favorites)
+  const covered = isGameCovered(uri, teams, settings, favs)
+  const byMode = isGameCovered(uri, teams, {...settings, games: []}, favs)
+  const Icon = covered ? EyeSlashIcon : EyeIcon
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        covered
+          ? l`Show spoilers for ${game.line}`
+          : l`Cover spoilers for ${game.line}`
+      }
+      accessibilityHint={l`Changes spoiler mode for this game only`}
+      hitSlop={8}
+      onPress={() =>
+        void save(toggledGame(settings, uri, covered, byMode)).catch(() => {})
+      }
+      style={[a.p_xs]}>
+      <Icon
+        size="sm"
+        style={[covered ? t.atoms.text : t.atoms.text_contrast_low]}
+      />
+    </Pressable>
+  )
+}
+
 function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -193,6 +246,7 @@ function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
             winner={final && game.home.score > game.away.score}
           />
         </View>
+        <SpoilerEye game={game} />
         <View style={[{width: 64}, a.align_end]}>
           {tag ? (
             <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>{tag}</Text>
