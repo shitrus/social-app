@@ -9,6 +9,7 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
+import {LeagueLogo} from '#/features/sports/leagueLogos'
 import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
 import {
@@ -301,6 +302,7 @@ function Header({game}: {game: GameView}) {
       style={[a.flex_row, a.align_center, a.justify_between, a.gap_sm]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
+      <LeagueLogo name={game.league} size={14} />
       <Text
         numberOfLines={1}
         style={[

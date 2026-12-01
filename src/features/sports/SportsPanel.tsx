@@ -23,6 +23,7 @@ import {
 } from './api'
 import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
+import {labelWithoutEmoji,LeagueLogo} from './leagueLogos'
 import {RankingsSection, useFollowerCount} from './Rankings'
 import {SpoilerToggle} from './SpoilerToggle'
 import {type FavoriteTeam, isFavorite, useFavoriteTeams} from './state'
@@ -453,10 +454,13 @@ function GameGroups({games}: {games: PanelGame[]}) {
     <>
       {groups.map(([label, list]) => (
         <View key={label} style={[a.gap_xs]}>
-          <Text
-            style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
-            {label}
-          </Text>
+          <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+            <LeagueLogo league={list[0]?.league} />
+            <Text
+              style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
+              {labelWithoutEmoji(label, list[0]?.league)}
+            </Text>
+          </View>
           {list.map(g => (
             <GameRow key={g.rkey} game={g} />
           ))}
@@ -491,9 +495,12 @@ function BoardCard({board}: {board: PanelBoard}) {
   const rows = all ? board.rows : board.rows.slice(0, BOARD_LIMIT)
   return (
     <View style={[a.gap_2xs]}>
-      <Text style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
-        {board.leagueLabel}
-      </Text>
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        <LeagueLogo league={board.league} />
+        <Text style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
+          {labelWithoutEmoji(board.leagueLabel, board.league)}
+        </Text>
+      </View>
       <Text numberOfLines={1} style={[a.text_sm, a.font_semi_bold]}>
         {board.name}
       </Text>

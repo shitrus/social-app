@@ -3,6 +3,7 @@ import {useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
+import {LeagueLogo} from '#/features/sports/leagueLogos'
 import {
   formatNext,
   getEntrantDetail,
@@ -41,6 +42,7 @@ export function LeaderboardBody({
         style={[a.flex_row, a.align_center, a.justify_between, a.gap_sm]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants">
+        <LeagueLogo name={board.league} size={14} />
         <Text
           emoji
           numberOfLines={1}
