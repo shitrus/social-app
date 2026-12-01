@@ -107,6 +107,8 @@ export type Competitor = {
   logo?: BlobRef
   logoUrl?: string
   profile?: string
+  /** com.professorbutts.sports.team record */
+  teamRef?: string
 }
 
 export type Game = {

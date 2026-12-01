@@ -113,3 +113,33 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
     isError: query.isError || !!pdsError,
   }
 }
+
+const teamConferenceQueryKeyRoot = 'scoreboard-team-conference'
+
+/** A team record's conference ("SEC"), for college conference logos. Read from the team's own PDS, cached for hours. */
+export function useTeamConferenceQuery(teamRef: string | undefined) {
+  const uri = teamRef?.startsWith('at://') ? new AtUri(teamRef) : undefined
+  const {data: pds} = useRepoPdsQuery(uri?.host)
+  return useQuery({
+    queryKey: createQueryKey(teamConferenceQueryKeyRoot, {uri: teamRef}),
+    queryFn: async ({signal}): Promise<string | null> => {
+      const params = new URLSearchParams({
+        repo: uri!.host,
+        collection: uri!.collection,
+        rkey: uri!.rkey,
+      })
+      const res = await fetch(
+        `${pds!.replace(/\/$/, '')}/xrpc/com.atproto.repo.getRecord?${params}`,
+        {signal},
+      )
+      if (!res.ok) return null
+      const body = (await res.json()) as {value?: {conference?: unknown}}
+      return typeof body.value?.conference === 'string'
+        ? body.value.conference
+        : null
+    },
+    enabled: !!uri && !!pds,
+    staleTime: STALE.HOURS.ONE * 6,
+    retry: 1,
+  })
+}

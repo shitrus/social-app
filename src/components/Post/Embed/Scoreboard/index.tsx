@@ -9,7 +9,7 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
-import {LeagueLogo} from '#/features/sports/leagueLogos'
+import {isCollegeLeague, LeagueLogo} from '#/features/sports/leagueLogos'
 import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
 import {
@@ -25,7 +25,10 @@ import {
   type GameView,
   type LeaderboardView,
 } from './types'
-import {useScoreRecordQuery} from './useScoreRecordQuery'
+import {
+  useScoreRecordQuery,
+  useTeamConferenceQuery,
+} from './useScoreRecordQuery'
 import {
   applySnapshot,
   formatGameDate,
@@ -297,12 +300,25 @@ function CardFrame({
 function Header({game}: {game: GameView}) {
   const t = useTheme()
   const round = getRoundLabel(game)
+  // college: the conference logo when both teams are in the same conference, no league logo otherwise
+  const college = isCollegeLeague(game.league)
+  const {data: homeConf} = useTeamConferenceQuery(
+    college ? game.home.teamRef : undefined,
+  )
+  const {data: awayConf} = useTeamConferenceQuery(
+    college ? game.away.teamRef : undefined,
+  )
+  const conference = homeConf && homeConf === awayConf ? homeConf : undefined
   return (
     <View
       style={[a.flex_row, a.align_center, a.justify_between, a.gap_sm]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
-      <LeagueLogo name={game.league} size={14} />
+      <LeagueLogo
+        name={college ? undefined : game.league}
+        conference={conference}
+        size={14}
+      />
       <Text
         numberOfLines={1}
         style={[
