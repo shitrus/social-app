@@ -9,7 +9,6 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {type FeedDescriptor} from '#/state/queries/post-feed'
 import {useSession} from '#/state/session'
 import {PostFeed} from '#/view/com/posts/PostFeed'
@@ -22,7 +21,9 @@ import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import {Text} from '#/components/Typography'
+import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {useFavoriteActions, useFavoritesSync} from '../favorites'
+import {SpoilerModeMenu} from '../SpoilerToggle'
 import {AddTeam} from '../SportsPanel'
 import {type FavoriteTeam, useFavoriteTeams} from '../state'
 import {InSportsColumnContext} from '../WatchersRow'
@@ -124,6 +125,7 @@ function SportsFeedColumnInner() {
             label={l`My teams`}
           />
         </View>
+        <SpoilerModeMenu />
         {hasSession ? (
           <Button
             label={l`Add a team to My teams`}
