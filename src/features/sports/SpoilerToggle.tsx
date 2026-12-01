@@ -98,13 +98,19 @@ export function SpoilerToggle() {
         value={mode}
         onChange={v => void setMode(v)}>
         <SegmentedControl.Item value="off" label={l`Off`}>
-          <SegmentedControl.ItemText>{l`Off`}</SegmentedControl.ItemText>
+          <SegmentedControl.ItemText numberOfLines={1} style={[a.text_sm]}>
+            {l`Off`}
+          </SegmentedControl.ItemText>
         </SegmentedControl.Item>
         <SegmentedControl.Item value="myTeams" label={l`My teams`}>
-          <SegmentedControl.ItemText>{l`My teams`}</SegmentedControl.ItemText>
+          <SegmentedControl.ItemText numberOfLines={1} style={[a.text_sm]}>
+            {l`My teams`}
+          </SegmentedControl.ItemText>
         </SegmentedControl.Item>
         <SegmentedControl.Item value="all" label={l`All games`}>
-          <SegmentedControl.ItemText>{l`All games`}</SegmentedControl.ItemText>
+          <SegmentedControl.ItemText numberOfLines={1} style={[a.text_sm]}>
+            {l`All`}
+          </SegmentedControl.ItemText>
         </SegmentedControl.Item>
       </SegmentedControl.Root>
       {mode !== 'off' && (
