@@ -68,8 +68,20 @@ export type ScorecardGame = {
   rkey: string
   status: string
   startsAt?: string
-  away?: {name?: string; abbreviation?: string; score?: number; rank?: number}
-  home?: {name?: string; abbreviation?: string; score?: number; rank?: number}
+  away?: {
+    name?: string
+    abbreviation?: string
+    score?: number
+    rank?: number
+    logoUrl?: string
+  }
+  home?: {
+    name?: string
+    abbreviation?: string
+    score?: number
+    rank?: number
+    logoUrl?: string
+  }
   /** Drivers or players the card points out (leaderboards and standings). */
   highlight?: string[]
   /** e.g. "CIN 21 – ATL 17 · Q3 4:12" */

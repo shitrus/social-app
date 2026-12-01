@@ -85,3 +85,17 @@ export function removeFavoriteTeam(league: string, team: string) {
   write(FAVORITES_KEY, favorites)
   emit()
 }
+
+// League groups folded up in the panel (Live now, Coming up, Final, Leaderboards), by league key. Per device.
+const COLLAPSED_KEY = 'sportsPanel.collapsedLeagues'
+let collapsed = read<string[]>(COLLAPSED_KEY, [])
+export function useCollapsedLeagues() {
+  return useSyncExternalStore(subscribe, () => collapsed)
+}
+export function toggleLeagueCollapsed(league: string) {
+  collapsed = collapsed.includes(league)
+    ? collapsed.filter(x => x !== league)
+    : [...collapsed, league]
+  write(COLLAPSED_KEY, collapsed)
+  emit()
+}

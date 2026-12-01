@@ -6,6 +6,10 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {errorText, searchScorecards} from '#/lib/scorecard'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
+import {
+  ChevronBottom_Stroke2_Corner0_Rounded as ChevronDownIcon,
+  ChevronRight_Stroke2_Corner0_Rounded as ChevronRightIcon,
+} from '#/components/icons/Chevron'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
@@ -23,10 +27,16 @@ import {
 } from './api'
 import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
-import {labelWithoutEmoji,LeagueLogo} from './leagueLogos'
+import {labelWithoutEmoji, LeagueLogo} from './leagueLogos'
 import {RankingsSection, useFollowerCount} from './Rankings'
 import {SpoilerToggle} from './SpoilerToggle'
-import {type FavoriteTeam, isFavorite, useFavoriteTeams} from './state'
+import {
+  type FavoriteTeam,
+  isFavorite,
+  toggleLeagueCollapsed,
+  useCollapsedLeagues,
+  useFavoriteTeams,
+} from './state'
 import {WatchersRow} from './WatchersRow'
 
 const LOGO = 18
@@ -322,7 +332,7 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
   )
 }
 
-type Candidate = FavoriteTeam & {leagueLabel?: string}
+type Candidate = FavoriteTeam & {leagueLabel?: string; logoUrl?: string}
 
 export function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
   const t = useTheme()
@@ -360,6 +370,7 @@ export function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
             team: s.abbreviation,
             name: s.name,
             leagueLabel: g.leagueLabel,
+            logoUrl: s.logoUrl,
           }
           seen.set(key, c)
           if (hits(s.name)) first.push(c)
@@ -405,6 +416,7 @@ export function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
           <View
             key={`${c.league}:${c.team}`}
             style={[a.flex_row, a.align_center, a.gap_xs]}>
+            <Logo uri={c.logoUrl} />
             <Text numberOfLines={1} style={[a.flex_1, a.text_sm]}>
               {c.name}
               <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
@@ -448,25 +460,66 @@ function groupByLeague(games: PanelGame[]) {
 }
 
 function GameGroups({games}: {games: PanelGame[]}) {
-  const t = useTheme()
   const groups = useMemo(() => groupByLeague(games), [games])
+  const collapsed = useCollapsedLeagues()
   return (
     <>
-      {groups.map(([label, list]) => (
-        <View key={label} style={[a.gap_xs]}>
-          <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-            <LeagueLogo league={list[0]?.league} />
-            <Text
-              style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
-              {labelWithoutEmoji(label, list[0]?.league)}
-            </Text>
+      {groups.map(([label, list]) => {
+        const league = list[0]?.league ?? label
+        const folded = collapsed.includes(league)
+        return (
+          <View key={label} style={[a.gap_xs]}>
+            <LeagueHeading
+              league={league}
+              label={label}
+              folded={folded}
+              count={list.length}
+            />
+            {!folded && list.map(g => <GameRow key={g.rkey} game={g} />)}
           </View>
-          {list.map(g => (
-            <GameRow key={g.rkey} game={g} />
-          ))}
-        </View>
-      ))}
+        )
+      })}
     </>
+  )
+}
+
+/** A league's heading; tap to fold its games away (remembered per league, across sections). */
+function LeagueHeading({
+  league,
+  label,
+  folded,
+  count,
+}: {
+  league: string
+  label: string
+  folded: boolean
+  count?: number
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const name = labelWithoutEmoji(label, league)
+  const Chevron = folded ? ChevronRightIcon : ChevronDownIcon
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={folded ? l`Show ${name}` : l`Hide ${name}`}
+      accessibilityHint={l`Folds this league's games away or shows them again`}
+      accessibilityState={{expanded: !folded}}
+      onPress={() => toggleLeagueCollapsed(league)}
+      style={[a.flex_row, a.align_center, a.gap_xs, a.py_2xs]}>
+      <LeagueLogo league={league} />
+      <Text
+        style={[
+          a.flex_1,
+          a.text_xs,
+          a.font_medium,
+          t.atoms.text_contrast_medium,
+        ]}>
+        {name}
+        {folded && count ? ` · ${count}` : ''}
+      </Text>
+      <Chevron size="xs" style={[t.atoms.text_contrast_medium]} />
+    </Pressable>
   )
 }
 
@@ -492,18 +545,20 @@ function BoardCard({board}: {board: PanelBoard}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const [all, setAll] = useState(false)
-  const rows = all ? board.rows : board.rows.slice(0, BOARD_LIMIT)
+  const folded = useCollapsedLeagues().includes(board.league)
+  const rows = folded ? [] : all ? board.rows : board.rows.slice(0, BOARD_LIMIT)
   return (
     <View style={[a.gap_2xs]}>
-      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-        <LeagueLogo league={board.league} />
-        <Text style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
-          {labelWithoutEmoji(board.leagueLabel, board.league)}
+      <LeagueHeading
+        league={board.league}
+        label={board.leagueLabel}
+        folded={folded}
+      />
+      {!folded && (
+        <Text numberOfLines={1} style={[a.text_sm, a.font_semi_bold]}>
+          {board.name}
         </Text>
-      </View>
-      <Text numberOfLines={1} style={[a.text_sm, a.font_semi_bold]}>
-        {board.name}
-      </Text>
+      )}
       {rows.map((r, i) => (
         <View
           key={`${r.name}-${i}`}
@@ -517,7 +572,7 @@ function BoardCard({board}: {board: PanelBoard}) {
           <Text style={[a.text_xs]}>{r.score}</Text>
         </View>
       ))}
-      {board.rows.length > BOARD_LIMIT && (
+      {!folded && board.rows.length > BOARD_LIMIT && (
         <TextToggle
           label={all ? l`Show less` : l`Show more`}
           onPress={() => setAll(v => !v)}
