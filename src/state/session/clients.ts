@@ -7,6 +7,7 @@ import {
   PUBLIC_BSKY_SERVICE,
 } from '#/lib/constants'
 import {createLexClient} from '#/lib/lexClient'
+import {withSpoilerLabels} from '#/features/sports/spoilerLabels'
 import {networkAwareFetch} from './network'
 
 /**
@@ -28,7 +29,8 @@ import {networkAwareFetch} from './network'
  * fetch, which is `networkAwareFetch` wrapped in the disposal kill switch.
  */
 export function buildAppviewClient(agent: Agent): Client {
-  return createLexClient(agent, {
+  // Sports fork: score spoiler labels straight from our labeler (see spoilerLabels.ts)
+  return createLexClient(withSpoilerLabels(agent), {
     service: BLUESKY_PROXY_HEADER.get(),
     includeDeviceSessionHeaders: true,
   })
