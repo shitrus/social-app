@@ -24,6 +24,7 @@ import {
 import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
 import {RankingsSection, useFollowerCount} from './Rankings'
+import {SpoilerToggle} from './SpoilerToggle'
 import {type FavoriteTeam, isFavorite, useFavoriteTeams} from './state'
 import {WatchersRow} from './WatchersRow'
 
@@ -526,6 +527,7 @@ export function SportsPanel() {
   const {data, isError, error} = usePanelLive()
   return (
     <View style={[a.gap_lg]}>
+      <SpoilerToggle />
       <View style={[a.gap_sm]}>
         <SectionTitle>
           <Trans>My teams</Trans>
