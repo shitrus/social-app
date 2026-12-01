@@ -23,6 +23,7 @@ import {LikesFeedAPI} from '#/lib/api/feed/likes'
 import {ListFeedAPI} from '#/lib/api/feed/list'
 import {MergeFeedAPI} from '#/lib/api/feed/merge'
 import {PostListFeedAPI} from '#/lib/api/feed/posts'
+import {ScorecardsFeedAPI} from '#/lib/api/feed/scorecards'
 import {type FeedAPI, type ReasonFeedSource} from '#/lib/api/feed/types'
 import {aggregateUserInterests} from '#/lib/api/feed/utils'
 import {
@@ -71,6 +72,7 @@ export type FeedDescriptor =
   | `likes|${ActorDid}`
   | `list|${ListUri}`
   | `posts|${PostsUriList}`
+  | `scorecards|${ActorDid}`
   | 'demo'
 export interface FeedParams {
   mergeFeedEnabled?: boolean
@@ -484,6 +486,9 @@ function createApi({
       client,
       feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
+  } else if (feedDesc.startsWith('scorecards')) {
+    const [__, actor] = feedDesc.split('|')
+    return new ScorecardsFeedAPI({client, feedParams: {actor}})
   } else if (feedDesc === 'demo') {
     return new DemoFeedAPI({client})
   } else {

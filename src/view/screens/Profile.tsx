@@ -48,10 +48,12 @@ import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons
 import {Heart2_Stroke1_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {Image_Stroke1_Corner0_Rounded as ImageIcon} from '#/components/icons/Image'
 import {Message_Stroke1_Corner0_Rounded_Filled as MessageIcon} from '#/components/icons/Message'
+import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import {VideoClip_Stroke1_Corner0_Rounded as VideoIcon} from '#/components/icons/VideoClip'
 import * as Layout from '#/components/Layout'
 import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {ProfileStarterPacks} from '#/components/StarterPack/ProfileStarterPacks'
+import {useHasScorecards} from '#/features/sports/scorecards'
 import {type app} from '#/lexicons'
 import {navigate} from '#/Navigation'
 
@@ -227,6 +229,7 @@ function ProfileScreenLoaded({
   const repliesSectionRef = useRef<SectionRef>(null)
   const mediaSectionRef = useRef<SectionRef>(null)
   const videosSectionRef = useRef<SectionRef>(null)
+  const scorecardsSectionRef = useRef<SectionRef>(null)
   const likesSectionRef = useRef<SectionRef>(null)
   const feedsSectionRef = useRef<SectionRef>(null)
   const listsSectionRef = useRef<SectionRef>(null)
@@ -252,6 +255,9 @@ function ProfileScreenLoaded({
   const showRepliesTab = hasSession || tab === 'replies'
   const showMediaTab = !hasLabeler
   const showVideosTab = !hasLabeler
+  // Sports fork: a Scorecards tab for anyone with scorecard posts (and always on your own profile)
+  const hasScorecards = useHasScorecards(hasSession ? profile.did : undefined)
+  const showScorecardsTab = hasSession && (isMe || hasScorecards)
   const showLikesTab = isMe
   const feedGenCount = profile.associated?.feedgens || 0
   const showFeedsTab = isMe || feedGenCount > 0
@@ -270,6 +276,7 @@ function ProfileScreenLoaded({
     showRepliesTab ? _(msg`Replies`) : undefined,
     showMediaTab ? _(msg`Media`) : undefined,
     showVideosTab ? _(msg`Videos`) : undefined,
+    showScorecardsTab ? _(msg`Scorecards`) : undefined,
     showLikesTab ? _(msg`Likes`) : undefined,
     showFeedsTab ? _(msg`Feeds`) : undefined,
     showStarterPacksTab ? _(msg`Starter Packs`) : undefined,
@@ -282,6 +289,7 @@ function ProfileScreenLoaded({
   let repliesIndex: number | null = null
   let mediaIndex: number | null = null
   let videosIndex: number | null = null
+  let scorecardsIndex: number | null = null
   let likesIndex: number | null = null
   let feedsIndex: number | null = null
   let starterPacksIndex: number | null = null
@@ -303,6 +311,9 @@ function ProfileScreenLoaded({
   }
   if (showVideosTab) {
     videosIndex = nextIndex++
+  }
+  if (showScorecardsTab) {
+    scorecardsIndex = nextIndex++
   }
   if (showLikesTab) {
     likesIndex = nextIndex++
@@ -344,6 +355,8 @@ function ProfileScreenLoaded({
         mediaSectionRef.current?.scrollToTop()
       } else if (index === videosIndex) {
         videosSectionRef.current?.scrollToTop()
+      } else if (index === scorecardsIndex) {
+        scorecardsSectionRef.current?.scrollToTop()
       } else if (index === likesIndex) {
         likesSectionRef.current?.scrollToTop()
       } else if (index === feedsIndex) {
@@ -360,6 +373,7 @@ function ProfileScreenLoaded({
       repliesIndex,
       mediaIndex,
       videosIndex,
+      scorecardsIndex,
       likesIndex,
       feedsIndex,
       listsIndex,
@@ -576,6 +590,21 @@ function ProfileScreenLoaded({
                     : undefined
                 }
                 emptyStateIcon={VideoIcon}
+              />
+            )
+          : null}
+        {showScorecardsTab
+          ? ({headerHeight, isFocused, scrollElRef}) => (
+              <ProfileFeedSection
+                ref={scorecardsSectionRef}
+                feed={`scorecards|${profile.did}`}
+                headerHeight={headerHeight}
+                isFocused={isFocused}
+                scrollElRef={scrollElRef as ListRef}
+                ignoreFilterFor={profile.did}
+                setScrollViewTag={setScrollViewTag}
+                emptyStateMessage={_(msg`No scorecard posts yet`)}
+                emptyStateIcon={TrophyIcon}
               />
             )
           : null}

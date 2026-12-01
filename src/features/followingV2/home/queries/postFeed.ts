@@ -71,6 +71,7 @@ export type FeedDescriptor =
   | `likes|${ActorDid}`
   | `list|${ListUri}`
   | `posts|${PostsUriList}`
+  | `scorecards|${ActorDid}`
   | 'demo'
 export interface FeedParams {
   feedCacheKey?: 'discover' | 'explore' | undefined
