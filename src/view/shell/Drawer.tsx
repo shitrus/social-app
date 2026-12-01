@@ -73,6 +73,7 @@ import {
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilledIcon,
 } from '#/components/icons/Message'
 import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsIcon} from '#/components/icons/Settings'
+import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import {
   UserCircle_Filled_Corner0_Rounded as UserCircleFilledIcon,
   UserCircle_Stroke2_Corner0_Rounded as UserCircleIcon,
@@ -330,6 +331,12 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
     if (IS_WEB) setDrawerOpen(false)
   }, [navigation, navigateToSecondaryTab, setDrawerOpen, ax])
 
+  // Sports fork: the Sports screen (the right-column panel, full screen on narrow layouts)
+  const onPressSports = useCallback(() => {
+    navigation.navigate('Sports')
+    if (IS_WEB) setDrawerOpen(false)
+  }, [navigation, setDrawerOpen])
+
   const onPressLists = useCallback(() => {
     ax.metric('nav:click', {item: 'lists', surface: 'drawer'})
     if (IS_WEB) navigation.dispatch(getTabNavigationAction('Lists'))
@@ -423,6 +430,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
               />
             )}
             <FeedsMenuItem isActive={isAtFeeds} onPress={onPressMyFeeds} />
+            <SportsMenuItem onPress={onPressSports} />
             <ListsMenuItem onPress={onPressLists} />
             <BookmarksMenuItem
               isActive={isAtBookmarks}
@@ -679,6 +687,20 @@ let FeedsMenuItem = ({
   )
 }
 FeedsMenuItem = memo(FeedsMenuItem)
+
+let SportsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+  const {t: l} = useLingui()
+  const t = useTheme()
+
+  return (
+    <MenuItem
+      icon={<TrophyIcon style={[t.atoms.text]} width={iconWidth} />}
+      label={l`Sports`}
+      onPress={onPress}
+    />
+  )
+}
+SportsMenuItem = memo(SportsMenuItem)
 
 let ListsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   const {t: l} = useLingui()
