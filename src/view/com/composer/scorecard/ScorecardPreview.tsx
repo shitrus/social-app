@@ -4,10 +4,45 @@ import {Image} from 'expo-image'
 import {type ScorecardAttachment} from '#/lib/scorecard'
 import {ExternalEmbedRemoveBtn} from '#/view/com/composer/ExternalEmbedRemoveBtn'
 import {atoms as a, useTheme} from '#/alf'
+import {ScoreboardEmbed} from '#/components/Post/Embed/Scoreboard'
+import {SCOREBOARD_FIELD} from '#/components/Post/Embed/Scoreboard/types'
+import {getScoreboardAttachment} from '#/components/Post/Embed/Scoreboard/utils'
 import {Text} from '#/components/Typography'
 
-/** The scorecard attached to a draft post, with a button to remove it. */
+/**
+ * The scorecard attached to a draft post, with a button to remove it. Drawn as the same live card readers see
+ * (Cyrus 2026-12-01); the card picture is only the fallback while the game record can't be read.
+ */
 export function ScorecardPreview({
+  scorecard,
+  onRemove,
+}: {
+  scorecard: ScorecardAttachment
+  onRemove: () => void
+}) {
+  const attachment = getScoreboardAttachment({
+    [SCOREBOARD_FIELD]: scorecard.scoreboard,
+  })
+  const picture = <ScorecardPicture scorecard={scorecard} onRemove={onRemove} />
+  if (!attachment) return picture
+  return (
+    <View testID="composerScorecard" style={[a.relative, a.mt_lg]}>
+      <ScoreboardEmbed
+        attachment={attachment}
+        link={{
+          $type: 'app.bsky.embed.external#viewExternal',
+          uri: scorecard.external.uri as `${string}:${string}`,
+          title: scorecard.external.title,
+          description: scorecard.external.description,
+        }}
+        fallback={picture}
+      />
+      <ExternalEmbedRemoveBtn onRemove={onRemove} />
+    </View>
+  )
+}
+
+function ScorecardPicture({
   scorecard,
   onRemove,
 }: {

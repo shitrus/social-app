@@ -1,12 +1,12 @@
 import {useState} from 'react'
-import {type StyleProp, View, type ViewStyle} from 'react-native'
+import {Pressable, type StyleProp, View, type ViewStyle} from 'react-native'
 import {Image} from 'expo-image'
 import {useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
+import * as SegmentedControl from '#/components/forms/SegmentedControl'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as OpenIcon} from '#/components/icons/SquareArrowTopRight'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {isCollegeLeague, LeagueLogo} from '#/features/sports/leagueLogos'
@@ -217,6 +217,13 @@ function CardFrame({
   const t = useTheme()
   const {t: l} = useLingui()
   const haptics = useHaptics()
+  // Sports fork (Cyrus 2026-12-01): tapping the card stays in the app. It flips between the score when posted
+  // and the live score when they differ; the website opens only from the small open button in the footer.
+  const toggle = () => {
+    if (!changed) return
+    haptics.tap()
+    onToggle()
+  }
   return (
     <View
       style={[
@@ -226,30 +233,28 @@ function CardFrame({
         t.atoms.border_contrast_low,
         style,
       ]}>
-      <Link
+      <Pressable
         testID="scoreboardEmbed"
-        to={link.uri}
-        label={alt}
-        onPress={() => {
-          haptics.tap()
-          onOpen?.()
-        }}
-        style={[a.w_full, a.rounded_lg]}>
-        {({hovered, focused, pressed}) => (
-          <View
-            style={[
-              a.w_full,
-              a.p_md,
-              a.gap_sm,
-              a.rounded_lg,
-              hovered || focused || pressed
-                ? t.atoms.bg_contrast_25
-                : t.atoms.bg,
-            ]}>
-            {children}
-          </View>
-        )}
-      </Link>
+        accessibilityRole={changed ? 'button' : 'summary'}
+        accessibilityLabel={alt}
+        accessibilityHint={
+          changed
+            ? isSnapshot
+              ? l`Shows the live score`
+              : l`Shows the score when this was posted`
+            : ''
+        }
+        disabled={!changed}
+        onPress={toggle}
+        style={({pressed}) => [
+          a.w_full,
+          a.p_md,
+          a.gap_sm,
+          a.rounded_lg,
+          pressed && changed ? t.atoms.bg_contrast_25 : t.atoms.bg,
+        ]}>
+        {children}
+      </Pressable>
       <View
         style={[
           a.flex_row,
@@ -274,24 +279,32 @@ function CardFrame({
           {detail ? ` \u00b7 ${detail}` : ''}
         </Text>
         {changed && (
-          <Button
-            label={
-              isSnapshot
-                ? l`Show the live score`
-                : l`Show the score when this was posted`
-            }
-            size="tiny"
-            color="secondary"
-            onPress={() => {
-              haptics.tap()
-              onToggle()
+          <SegmentedControl.Root
+            label={l`Score to show`}
+            type="radio"
+            size="small"
+            value={isSnapshot ? 'posted' : 'live'}
+            onChange={v => {
+              if ((v === 'posted') !== isSnapshot) toggle()
             }}>
-            {isSnapshot && <ButtonIcon icon={EyeIcon} />}
-            <ButtonText>
-              {isSnapshot ? l`Show live` : l`Show when posted`}
-            </ButtonText>
-          </Button>
+            <SegmentedControl.Item value="posted" label={l`When posted`}>
+              <SegmentedControl.ItemText>{l`Posted`}</SegmentedControl.ItemText>
+            </SegmentedControl.Item>
+            <SegmentedControl.Item value="live" label={l`Live`}>
+              <SegmentedControl.ItemText>{l`Live`}</SegmentedControl.ItemText>
+            </SegmentedControl.Item>
+          </SegmentedControl.Root>
         )}
+        <Link
+          to={link.uri}
+          label={l`Open the game page on scores.professorbutts.com`}
+          onPress={() => {
+            haptics.tap()
+            onOpen?.()
+          }}
+          style={[a.p_xs, a.rounded_full]}>
+          <OpenIcon size="sm" style={[t.atoms.text_contrast_medium]} />
+        </Link>
       </View>
     </View>
   )
