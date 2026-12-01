@@ -112,6 +112,11 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {SHIFTED_CENTER} from '#/features/sports/column/const'
+import {useSportsColumnFits} from '#/features/sports/column/layout'
+import {
+  setSportsColumnOpen,
+  useSportsColumnOpen,
+} from '#/features/sports/column/state'
 import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
@@ -610,9 +615,13 @@ function SportsNavItem({minimal}: {minimal: boolean}) {
   const navigation = useNavigation<NavigationProp>()
   const {rightNavVisible} = useLayoutBreakpoints()
   const open = useSportsPanelOpen()
-  const selected = rightNavVisible && open
+  // Cyrus 2026-12-01: on windows wide enough for it, Sports opens the feed column; otherwise the panel or screen
+  const columnFits = useSportsColumnFits()
+  const columnOpen = useSportsColumnOpen()
+  const selected = columnFits ? columnOpen : rightNavVisible && open
   const onPress = () => {
-    if (rightNavVisible) toggleSportsPanel()
+    if (columnFits) setSportsColumnOpen(!columnOpen)
+    else if (rightNavVisible) toggleSportsPanel()
     else navigation.navigate('Sports')
   }
   return (

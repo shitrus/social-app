@@ -8,7 +8,7 @@ import {
 } from '#/state/queries/preferences'
 import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonIcon} from '#/components/Button'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as SegmentedControl from '#/components/forms/SegmentedControl'
 import {
   Eye_Stroke2_Corner0_Rounded as EyeIcon,
@@ -122,8 +122,31 @@ export function SpoilerToggle() {
   )
 }
 
-/** The same choice as a small eye button with a menu, for the Sports column header. */
-export function SpoilerModeMenu() {
+/** Compact spoiler mode row for the Sports panel: title, one line of what it does, and the mode menu. */
+export function SpoilerRow() {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const {available, mode} = useSpoilerMode()
+  if (!available) return null
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+      <View style={[a.flex_1, a.gap_2xs]}>
+        <Text style={[a.text_sm, a.font_semi_bold]}>{l`Spoiler mode`}</Text>
+        <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+          {mode === 'off'
+            ? l`Scores show normally.`
+            : mode === 'myTeams'
+              ? l`Your teams' scores are covered until you tap.`
+              : l`All scores are covered until you tap.`}
+        </Text>
+      </View>
+      <SpoilerModeMenu withLabel />
+    </View>
+  )
+}
+
+/** The same choice as a small eye button with a menu, for the Sports column header (withLabel: shows the mode). */
+export function SpoilerModeMenu({withLabel = false}: {withLabel?: boolean}) {
   const {t: l} = useLingui()
   const {available, mode, setMode} = useSpoilerMode()
   if (!available) return null
@@ -141,11 +164,12 @@ export function SpoilerModeMenu() {
           <Button
             {...props}
             label={props.accessibilityLabel}
-            size="small"
-            variant="ghost"
+            size={withLabel ? 'tiny' : 'small'}
+            variant={withLabel ? 'outline' : 'ghost'}
             color={mode === 'off' ? 'secondary' : 'primary'}
-            shape="round">
+            shape={withLabel ? 'rectangular' : 'round'}>
             <ButtonIcon icon={mode === 'off' ? EyeIcon : EyeSlashIcon} />
+            {withLabel ? <ButtonText>{names[mode]}</ButtonText> : null}
           </Button>
         )}
       </Menu.Trigger>

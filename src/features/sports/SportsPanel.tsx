@@ -7,7 +7,7 @@ import {errorText, searchScorecards} from '#/lib/scorecard'
 import {usePreferencesQuery} from '#/state/queries/preferences'
 import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonIcon} from '#/components/Button'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {
   ChevronBottom_Stroke2_Corner0_Rounded as ChevronDownIcon,
   ChevronRight_Stroke2_Corner0_Rounded as ChevronRightIcon,
@@ -38,7 +38,7 @@ import {RankingsSection, useFollowerCount} from './Rankings'
 import {SPOILER_LABELER_DID} from './spoilerLabels'
 import {favoriteKeys, isGameCovered, teamKey, toggledGame} from './spoilerRules'
 import {useSaveSpoilerSettings} from './spoilers'
-import {SpoilerToggle} from './SpoilerToggle'
+import {SpoilerRow} from './SpoilerToggle'
 import {
   type FavoriteTeam,
   isFavorite,
@@ -331,15 +331,9 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
   const actions = useFavoriteActions()
   const name = data?.team.name || fav.name
   const followers = follows?.followers
+  const [standings, setStandings] = useState(false)
   return (
-    <View
-      style={[
-        a.gap_sm,
-        a.p_sm,
-        a.rounded_sm,
-        a.border,
-        t.atoms.border_contrast_low,
-      ]}>
+    <View style={[a.gap_xs, a.pb_sm, a.border_b, t.atoms.border_contrast_low]}>
       <View style={[a.flex_row, a.align_center, a.gap_xs]}>
         <Logo uri={data?.team.logoUrl} />
         <Text numberOfLines={1} style={[a.flex_1, a.text_sm, a.font_semi_bold]}>
@@ -375,7 +369,15 @@ function TeamCard({fav}: {fav: FavoriteTeam}) {
             <GameRow game={data.last} tag={l`Last`} />
           ) : null}
           {data.next ? <GameRow game={data.next} tag={l`Next`} /> : null}
-          {data.standings ? <StandingsTable table={data.standings} /> : null}
+          {data.standings ? (
+            <>
+              <TextToggle
+                label={standings ? l`Hide standings` : l`Standings`}
+                onPress={() => setStandings(v => !v)}
+              />
+              {standings ? <StandingsTable table={data.standings} /> : null}
+            </>
+          ) : null}
         </>
       ) : (
         <Muted>
@@ -638,20 +640,33 @@ function BoardCard({board}: {board: PanelBoard}) {
 
 export function SportsPanel() {
   const {t: l} = useLingui()
+  const [adding, setAdding] = useState(false)
   const favorites = useFavoriteTeams()
   useFavoritesSync()
   const {data, isError, error} = usePanelLive()
   return (
     <View style={[a.gap_lg]}>
-      <SpoilerToggle />
+      <SpoilerRow />
       <View style={[a.gap_sm]}>
-        <SectionTitle>
-          <Trans>My teams</Trans>
-        </SectionTitle>
+        <View style={[a.flex_row, a.align_center, a.justify_between]}>
+          <SectionTitle>
+            <Trans>My teams</Trans>
+          </SectionTitle>
+          <Button
+            label={adding ? l`Done adding teams` : l`Add a team`}
+            size="tiny"
+            variant={adding ? 'solid' : 'outline'}
+            color="primary"
+            shape="rectangular"
+            onPress={() => setAdding(v => !v)}>
+            {adding ? null : <ButtonIcon icon={PlusIcon} size="xs" />}
+            <ButtonText>{adding ? l`Done` : l`Add team`}</ButtonText>
+          </Button>
+        </View>
+        {adding || !favorites.length ? <AddTeam favorites={favorites} /> : null}
         {favorites.map(f => (
           <TeamCard key={`${f.league}:${f.team}`} fav={f} />
         ))}
-        <AddTeam favorites={favorites} />
       </View>
 
       <View style={[a.gap_sm]}>
