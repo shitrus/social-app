@@ -10,11 +10,17 @@ import {HomeHeaderLayoutMobile} from '#/view/com/home/HomeHeaderLayoutMobile'
 import {Logo} from '#/view/icons/Logo'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {atoms as a, useBreakpoints, useGutters, useTheme} from '#/alf'
-import {ButtonIcon} from '#/components/Button'
+import {Button, ButtonIcon} from '#/components/Button'
 import {Hashtag_Stroke2_Corner0_Rounded as FeedsIcon} from '#/components/icons/Hashtag'
+import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
+import {useSportsColumnFits} from '#/features/sports/column/layout'
+import {
+  setSportsColumnOpen,
+  useSportsColumnOpen,
+} from '#/features/sports/column/state'
 
 export function HomeHeaderLayout(props: {
   children: React.ReactNode
@@ -42,6 +48,9 @@ function HomeHeaderLayoutDesktopAndTablet({
   const ax = useAnalytics()
   const logoVariant = useLogoVariant()
   const gutters = useGutters([0, 'base'])
+  // The Sports column's on/off switch, beside the feeds button, only where the column can show (Cyrus 2026-12-08)
+  const sportsFits = useSportsColumnFits()
+  const sportsOpen = useSportsColumnOpen()
 
   return (
     <>
@@ -49,10 +58,27 @@ function HomeHeaderLayoutDesktopAndTablet({
         <Layout.Center>
           <View
             style={[a.flex_row, a.align_center, gutters, a.pt_md, t.atoms.bg]}>
-            <View style={{width: 34}} />
+            <View style={{width: sportsFits ? 72 : 34}} />
             <View style={[a.flex_1, a.align_center, a.justify_center]}>
               <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
             </View>
+            {sportsFits ? (
+              <Button
+                label={
+                  sportsOpen
+                    ? _(msg`Hide the Sports column`)
+                    : _(msg`Show the Sports column`)
+                }
+                hitSlop={HITSLOP_10}
+                size="small"
+                variant="ghost"
+                color={sportsOpen ? 'primary' : 'secondary'}
+                shape="square"
+                onPress={() => setSportsColumnOpen(!sportsOpen)}
+                style={[a.justify_center]}>
+                <ButtonIcon icon={TrophyIcon} size="lg" />
+              </Button>
+            ) : null}
             <Link
               to="/feeds"
               hitSlop={HITSLOP_10}

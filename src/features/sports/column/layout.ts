@@ -6,6 +6,7 @@ import {useMediaQuery} from 'react-responsive'
 
 import {IS_WEB} from '#/env'
 import {SPORTS_COLUMN_MIN_WINDOW_WIDTH} from './const'
+import {useSportsColumnOpen} from './state'
 
 /** True when the window is wide enough for the column (web only). */
 export function useSportsColumnFits() {
@@ -14,10 +15,12 @@ export function useSportsColumnFits() {
 }
 
 /**
- * True when the column should be on screen for this route: always on Home when the window fits it, nowhere else
- * (Cyrus 2026-12-01). Other screens get the stock centered layout.
+ * True when the column should be on screen for this route: on Home when the window fits it and it's toggled open
+ * (the trophy button by the feeds button, or the column's own collapse button; Cyrus 2026-12-08), nowhere else.
+ * Collapsed, Home gets the stock centered layout like every other screen.
  */
 export function useSportsColumnVisible(routeName: string) {
   const fits = useSportsColumnFits()
-  return fits && routeName === 'Home'
+  const open = useSportsColumnOpen()
+  return fits && open && routeName === 'Home'
 }

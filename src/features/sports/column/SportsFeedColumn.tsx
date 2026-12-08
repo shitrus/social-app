@@ -17,6 +17,7 @@ import {type ListMethods} from '#/view/com/util/List'
 import {SplitViewProvider} from '#/screens/Messages/components/splitView/context'
 import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {ChevronRight_Stroke2_Corner0_Rounded as CollapseIcon} from '#/components/icons/Chevron'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
@@ -35,6 +36,7 @@ import {
 import {useSportsColumnVisible} from './layout'
 import {
   setSportsColumnFeed,
+  setSportsColumnOpen,
   SPORTS_FEEDS,
   type SportsFeedKey,
   useSportsColumnFeed,
@@ -136,6 +138,15 @@ function SportsFeedColumnInner() {
             <ButtonIcon icon={PlusIcon} />
           </Button>
         ) : null}
+        <Button
+          label={l`Hide the Sports column`}
+          size="small"
+          variant="ghost"
+          color="secondary"
+          shape="round"
+          onPress={() => setSportsColumnOpen(false)}>
+          <ButtonIcon icon={CollapseIcon} />
+        </Button>
       </View>
       {feedKey === 'myteams' && hasSession ? (
         <MyTeamsBar adding={adding} setAdding={setAdding} />
