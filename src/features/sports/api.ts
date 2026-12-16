@@ -95,12 +95,33 @@ export function useScorecardAuth(): ScorecardAuth | undefined {
   return useMemo(() => (did ? {client, did} : undefined), [client, did])
 }
 
+// The live list comes from the card service's snapshot first (Cyrus 2026-12-16): the score bot writes it after each
+// ESPN pass, so the panel keeps working while the bot restarts. The bot's own /panel/live is the fallback when the
+// snapshot is missing or over 10 minutes old (a full pass takes a few minutes, so older means the bot is down).
+const PANEL_SNAPSHOT = 'https://scores.professorbutts.com/panel/live.json'
+const SNAPSHOT_MAX_AGE = 10 * 60e3
+async function panelLive(
+  signal: AbortSignal,
+  auth: ScorecardAuth | undefined,
+): Promise<PanelLive> {
+  try {
+    const res = await fetch(PANEL_SNAPSHOT, {signal, cache: 'no-store'})
+    if (res.ok) {
+      const body = (await res.json()) as PanelLive & {snapshotAt?: string}
+      const at = Date.parse(body.snapshotAt ?? '')
+      if (Number.isFinite(at) && Date.now() - at < SNAPSHOT_MAX_AGE) return body
+    }
+  } catch (e) {
+    if (signal.aborted) throw e
+  }
+  return scorecardCall<PanelLive>('/panel/live', {signal}, auth)
+}
+
 export function usePanelLive() {
   const auth = useScorecardAuth()
   return useQuery({
     queryKey: ['sports-panel', 'live'],
-    queryFn: ({signal}) =>
-      scorecardCall<PanelLive>('/panel/live', {signal}, auth),
+    queryFn: ({signal}) => panelLive(signal, auth),
     refetchInterval: LIVE_POLL,
     staleTime: 15e3,
   })
