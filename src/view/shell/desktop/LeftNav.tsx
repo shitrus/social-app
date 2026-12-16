@@ -112,6 +112,11 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {SHIFTED_CENTER} from '#/features/sports/column/const'
+import {useSportsColumnFits} from '#/features/sports/column/layout'
+import {
+  setSportsColumnOpen,
+  useSportsColumnOpen,
+} from '#/features/sports/column/state'
 import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
@@ -611,10 +616,20 @@ function SportsNavItem({minimal}: {minimal: boolean}) {
   const navigation = useNavigation<NavigationProp>()
   const {rightNavVisible} = useLayoutBreakpoints()
   const open = useSportsPanelOpen()
-  // The feed column is always there when it fits; this opens the Sports panel in the right sidebar (or the screen)
+  const columnFits = useSportsColumnFits()
+  const columnOpen = useSportsColumnOpen()
+  const routeName = useNavigationState(state =>
+    state ? getCurrentRoute(state).name : 'Home',
+  )
+  // The Sports column closed (its X) and room for it: Sports opens it again, on Home, where it lives (Cyrus
+  // 2026-12-16: "when i click the sports on the left tab, it opens it up"). Otherwise this opens the Sports panel in
+  // the right sidebar (or the Sports screen when there's no sidebar).
   const selected = rightNavVisible && open
   const onPress = () => {
-    if (rightNavVisible) toggleSportsPanel()
+    if (columnFits && !columnOpen) {
+      setSportsColumnOpen(true)
+      if (routeName !== 'Home') navigation.navigate('Home')
+    } else if (rightNavVisible) toggleSportsPanel()
     else navigation.navigate('Sports')
   }
   return (

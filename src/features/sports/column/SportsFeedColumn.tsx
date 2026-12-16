@@ -17,7 +17,6 @@ import {type ListMethods} from '#/view/com/util/List'
 import {SplitViewProvider} from '#/screens/Messages/components/splitView/context'
 import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {ChevronRight_Stroke2_Corner0_Rounded as CollapseIcon} from '#/components/icons/Chevron'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
@@ -138,14 +137,16 @@ function SportsFeedColumnInner() {
             <ButtonIcon icon={PlusIcon} />
           </Button>
         ) : null}
+        {/* An X to close the column (Cyrus 2026-12-16: "third column needs to have an x on it so i can close it");
+            the left nav's Sports, or the trophy by the feeds button, opens it again */}
         <Button
-          label={l`Hide the Sports column`}
+          label={l`Close the Sports column`}
           size="small"
           variant="ghost"
           color="secondary"
           shape="round"
           onPress={() => setSportsColumnOpen(false)}>
-          <ButtonIcon icon={CollapseIcon} />
+          <ButtonIcon icon={TimesIcon} />
         </Button>
       </View>
       {feedKey === 'myteams' && hasSession ? (
