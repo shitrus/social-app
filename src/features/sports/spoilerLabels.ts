@@ -4,7 +4,8 @@ import {favoriteKeys, isGameCovered, loadSpoilerSettings} from './spoilerRules'
 import {getFavoriteTeams, getSpoilerSettings} from './state'
 
 /**
- * Score spoiler labels straight from our labeler (@spoilers.professorbutts.com).
+ * Score spoiler labels straight from our labeler (@nospoilers.professorbutts.com since 2026-12-16; it replaced
+ * @spoilers.professorbutts.com, whose labels Bluesky's AppView stopped taking).
  *
  * Normally the app only sees a labeler's labels once Bluesky's appview has
  * ingested them. This asks the labeler directly for the posts in each feed /
@@ -14,7 +15,7 @@ import {getFavoriteTeams, getSpoilerSettings} from './state'
  * account subscribes to it, so the user's moderation settings still decide
  * what happens to a labeled post. Any failure leaves the response untouched.
  */
-export const SPOILER_LABELER_DID = 'did:plc:6xk4myu5mf2pvy7jvz3y24sm'
+export const SPOILER_LABELER_DID = 'did:plc:fmnlag6dlehqu4734z3npiuv'
 const SPOILER_LABELER_URL = 'https://spoilers.professorbutts.com'
 const READS = /\/xrpc\/app\.bsky\.(feed|unspecced)\.[A-Za-z0-9]+(\?|$)/
 const MAX_URIS = 150
