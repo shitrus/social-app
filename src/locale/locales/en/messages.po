@@ -541,7 +541,7 @@ msgstr "{0}/{imageCount}"
 #. placeholder {0}: i18n.number(UNREAD_NOTIFICATION_CAP - 1)
 #: src/screens/Messages/components/InboxRequests.tsx:55
 #: src/screens/Settings/components/SettingsList.tsx:328
-#: src/view/shell/desktop/LeftNav.tsx:747
+#: src/view/shell/desktop/LeftNav.tsx:762
 #: src/view/shell/Drawer.tsx:778
 msgid "{0}+"
 msgstr "{0}+"
@@ -721,7 +721,7 @@ msgstr "{count, plural, one {# new join request} other {# new join requests}}"
 msgid "{count, plural, one {# request} other {# requests}}"
 msgstr "{count, plural, one {# request} other {# requests}}"
 
-#: src/view/shell/desktop/LeftNav.tsx:550
+#: src/view/shell/desktop/LeftNav.tsx:555
 msgid "{count, plural, one {# unread item} other {# unread items}}"
 msgstr ""
 
@@ -883,7 +883,7 @@ msgstr ""
 msgid "{knownCount, plural, one {{0} you follow} other {{1} you follow}}"
 msgstr "{knownCount, plural, one {{0} you follow} other {{1} you follow}}"
 
-#: src/view/shell/desktop/LeftNav.tsx:458
+#: src/view/shell/desktop/LeftNav.tsx:463
 #: src/view/shell/Drawer.tsx:816
 msgid "{label}, Beta"
 msgstr "{label}, Beta"
@@ -1852,18 +1852,18 @@ msgstr "Add a note"
 msgid "Add a scorecard"
 msgstr "Add a scorecard"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:225
-#: src/features/sports/column/SportsFeedColumn.tsx:367
+#: src/features/sports/column/SportsFeedColumn.tsx:226
+#: src/features/sports/column/SportsFeedColumn.tsx:368
 #: src/features/sports/SportsPanel.tsx:436
 #: src/features/sports/SportsPanel.tsx:648
 msgid "Add a team"
 msgstr "Add a team"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:363
+#: src/features/sports/column/SportsFeedColumn.tsx:364
 msgid "Add a team and posts about it show up here."
 msgstr "Add a team and posts about it show up here."
 
-#: src/features/sports/column/SportsFeedColumn.tsx:132
+#: src/features/sports/column/SportsFeedColumn.tsx:131
 msgid "Add a team to My teams"
 msgstr "Add a team to My teams"
 
@@ -1907,8 +1907,8 @@ msgstr ""
 
 #: src/screens/Settings/Settings.tsx:607
 #: src/screens/Settings/Settings.tsx:610
-#: src/view/shell/desktop/LeftNav.tsx:392
-#: src/view/shell/desktop/LeftNav.tsx:395
+#: src/view/shell/desktop/LeftNav.tsx:397
+#: src/view/shell/desktop/LeftNav.tsx:400
 msgid "Add another account"
 msgstr ""
 
@@ -2027,8 +2027,8 @@ msgstr ""
 msgid "Add some feeds to your Starter Pack!"
 msgstr "Add some feeds to your Starter Pack!"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:232
-#: src/features/sports/column/SportsFeedColumn.tsx:374
+#: src/features/sports/column/SportsFeedColumn.tsx:233
+#: src/features/sports/column/SportsFeedColumn.tsx:375
 #: src/features/sports/SportsPanel.tsx:655
 msgid "Add team"
 msgstr "Add team"
@@ -2860,7 +2860,7 @@ msgstr "At the game"
 
 #: src/Navigation.tsx:203
 #: src/screens/Atmosphere/index.tsx:87
-#: src/view/shell/desktop/LeftNav.tsx:823
+#: src/view/shell/desktop/LeftNav.tsx:838
 #: src/view/shell/Drawer.tsx:657
 msgid "Atmosphere"
 msgstr "Atmosphere"
@@ -3576,7 +3576,7 @@ msgstr "Camera access needed"
 #: src/view/com/composer/Composer.tsx:1936
 #: src/view/com/composer/photos/EditImageDialog.web.tsx:44
 #: src/view/com/composer/photos/EditImageDialog.web.tsx:53
-#: src/view/shell/desktop/LeftNav.tsx:271
+#: src/view/shell/desktop/LeftNav.tsx:276
 msgid "Cancel"
 msgstr ""
 
@@ -3773,7 +3773,7 @@ msgstr "Channel"
 #: src/lib/hooks/useNotificationHandler.ts:191
 #: src/Navigation.tsx:595
 #: src/view/shell/bottom-bar/BottomBar.tsx:246
-#: src/view/shell/desktop/LeftNav.tsx:810
+#: src/view/shell/desktop/LeftNav.tsx:825
 #: src/view/shell/Drawer.tsx:601
 msgid "Chat"
 msgstr ""
@@ -4206,6 +4206,10 @@ msgstr "Close Sports"
 msgid "Close the incoming requests banner"
 msgstr "Close the incoming requests banner"
 
+#: src/features/sports/column/SportsFeedColumn.tsx:143
+msgid "Close the Sports column"
+msgstr "Close the Sports column"
+
 #: src/components/intents/GroupChatJoinDialog.tsx:244
 #: src/components/intents/GroupChatJoinDialog.tsx:245
 #: src/components/intents/GroupChatJoinDialog.tsx:281
@@ -4284,7 +4288,7 @@ msgstr ""
 
 #: src/lib/hotkeys/index.tsx:66
 #: src/view/com/feeds/ComposerPrompt.tsx:161
-#: src/view/shell/desktop/LeftNav.tsx:702
+#: src/view/shell/desktop/LeftNav.tsx:717
 msgid "Compose new post"
 msgstr ""
 
@@ -5553,7 +5557,7 @@ msgstr ""
 #: src/components/forms/DateField/index.tsx:153
 #: src/features/inviteFriends/InviteFriendsDialogInner.tsx:143
 #: src/features/inviteFriends/InviteFriendsDialogInner.tsx:149
-#: src/features/sports/column/SportsFeedColumn.tsx:232
+#: src/features/sports/column/SportsFeedColumn.tsx:233
 #: src/features/sports/SportsPanel.tsx:655
 #: src/lib/media/picker.tsx:37
 #: src/screens/Login/components/HostingProviderDialog.tsx:253
@@ -5572,7 +5576,7 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: src/features/sports/column/SportsFeedColumn.tsx:225
+#: src/features/sports/column/SportsFeedColumn.tsx:226
 #: src/features/sports/SportsPanel.tsx:648
 msgid "Done adding teams"
 msgstr "Done adding teams"
@@ -6299,7 +6303,7 @@ msgstr ""
 
 #: src/Navigation.tsx:970
 #: src/screens/Search/Shell.tsx:573
-#: src/view/shell/desktop/LeftNav.tsx:790
+#: src/view/shell/desktop/LeftNav.tsx:805
 #: src/view/shell/Drawer.tsx:549
 msgid "Explore"
 msgstr ""
@@ -6810,7 +6814,7 @@ msgstr ""
 #: src/screens/StarterPack/StarterPackScreen.tsx:194
 #: src/view/screens/Feeds.tsx:505
 #: src/view/screens/Profile.tsx:281
-#: src/view/shell/desktop/LeftNav.tsx:837
+#: src/view/shell/desktop/LeftNav.tsx:852
 #: src/view/shell/Drawer.tsx:683
 msgid "Feeds"
 msgstr ""
@@ -7592,8 +7596,8 @@ msgstr ""
 #: src/components/dms/ConvoMenu.tsx:262
 #: src/screens/Messages/components/MessagesListInfoPanel.tsx:102
 #: src/screens/Messages/ConversationSettings/MemberMenu.tsx:194
-#: src/view/shell/desktop/LeftNav.tsx:383
-#: src/view/shell/desktop/LeftNav.tsx:389
+#: src/view/shell/desktop/LeftNav.tsx:388
+#: src/view/shell/desktop/LeftNav.tsx:394
 msgid "Go to profile"
 msgstr ""
 
@@ -7922,7 +7926,6 @@ msgstr "Hide reposts in feeds"
 msgid "Hide standings"
 msgstr "Hide standings"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:142
 #: src/view/com/home/HomeHeaderLayout.web.tsx:69
 msgid "Hide the Sports column"
 msgstr "Hide the Sports column"
@@ -8021,7 +8024,7 @@ msgstr ""
 #: src/Navigation.tsx:965
 #: src/Navigation.tsx:986
 #: src/view/shell/bottom-bar/BottomBar.tsx:200
-#: src/view/shell/desktop/LeftNav.tsx:778
+#: src/view/shell/desktop/LeftNav.tsx:793
 #: src/view/shell/Drawer.tsx:575
 msgid "Home"
 msgstr ""
@@ -9136,7 +9139,7 @@ msgstr ""
 #: src/view/screens/Lists.tsx:60
 #: src/view/screens/Profile.tsx:274
 #: src/view/screens/Profile.tsx:283
-#: src/view/shell/desktop/LeftNav.tsx:846
+#: src/view/shell/desktop/LeftNav.tsx:861
 #: src/view/shell/Drawer.tsx:712
 msgid "Lists"
 msgstr ""
@@ -9152,7 +9155,7 @@ msgstr ""
 #. Badge on a livestream thumbnail while it is streaming. Keep it very short.
 #: src/components/Post/Embed/Scoreboard/index.tsx:293
 #: src/components/Post/Embed/Scoreboard/index.tsx:294
-#: src/features/sports/column/SportsFeedColumn.tsx:122
+#: src/features/sports/column/SportsFeedColumn.tsx:121
 #: src/features/sports/FanBlock.tsx:545
 #: src/features/sports/SportsPanel.tsx:359
 #: src/screens/Atmosphere/ActivityTab/LiveNowRow.tsx:324
@@ -9932,7 +9935,7 @@ msgstr ""
 msgid "My Starter Pack"
 msgstr "My Starter Pack"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:126
+#: src/features/sports/column/SportsFeedColumn.tsx:125
 #: src/features/sports/SpoilerToggle.tsx:105
 #: src/features/sports/SpoilerToggle.tsx:107
 #: src/features/sports/SpoilerToggle.tsx:155
@@ -10115,7 +10118,7 @@ msgstr ""
 #: src/features/followingV2/home/FeedPage.tsx:192
 #: src/screens/Notifications/index.tsx:84
 #: src/view/com/feeds/FeedPage.tsx:191
-#: src/view/shell/desktop/LeftNav.tsx:710
+#: src/view/shell/desktop/LeftNav.tsx:725
 msgctxt "action"
 msgid "New post"
 msgstr ""
@@ -10298,7 +10301,7 @@ msgstr "No games are live right now."
 msgid "No games found for “{0}”."
 msgstr "No games found for “{0}”."
 
-#: src/features/sports/column/SportsFeedColumn.tsx:326
+#: src/features/sports/column/SportsFeedColumn.tsx:327
 msgid "No games live right now"
 msgstr "No games live right now"
 
@@ -10408,7 +10411,7 @@ msgstr "No one can send messages"
 msgid "No post filter"
 msgstr "No post filter"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:346
+#: src/features/sports/column/SportsFeedColumn.tsx:347
 msgid "No posts about your teams yet"
 msgstr "No posts about your teams yet"
 
@@ -10657,7 +10660,7 @@ msgstr ""
 #: src/screens/Settings/Settings.tsx:219
 #: src/screens/Settings/Settings.tsx:222
 #: src/view/shell/bottom-bar/BottomBar.tsx:283
-#: src/view/shell/desktop/LeftNav.tsx:801
+#: src/view/shell/desktop/LeftNav.tsx:816
 #: src/view/shell/Drawer.tsx:628
 msgid "Notifications"
 msgstr ""
@@ -11557,7 +11560,7 @@ msgstr ""
 msgid "Pick a color theme"
 msgstr "Pick a color theme"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:359
+#: src/features/sports/column/SportsFeedColumn.tsx:360
 msgid "Pick your teams"
 msgstr "Pick your teams"
 
@@ -12041,11 +12044,11 @@ msgstr "POSTPONED"
 msgid "Posts"
 msgstr ""
 
-#: src/features/sports/column/SportsFeedColumn.tsx:330
+#: src/features/sports/column/SportsFeedColumn.tsx:331
 msgid "Posts about games in progress show up here."
 msgstr "Posts about games in progress show up here."
 
-#: src/features/sports/column/SportsFeedColumn.tsx:350
+#: src/features/sports/column/SportsFeedColumn.tsx:351
 msgid "Posts about your teams and their games show up here as people post them."
 msgstr "Posts about your teams and their games show up here as people post them."
 
@@ -12188,7 +12191,7 @@ msgid "profile"
 msgstr ""
 
 #: src/view/shell/bottom-bar/BottomBar.tsx:326
-#: src/view/shell/desktop/LeftNav.tsx:862
+#: src/view/shell/desktop/LeftNav.tsx:877
 #: src/view/shell/Drawer.tsx:121
 #: src/view/shell/Drawer.tsx:763
 msgid "Profile"
@@ -12591,7 +12594,7 @@ msgid "Remove"
 msgstr ""
 
 #. placeholder {0}: fav.name
-#: src/features/sports/column/SportsFeedColumn.tsx:260
+#: src/features/sports/column/SportsFeedColumn.tsx:261
 msgid "Remove {0} from my teams"
 msgstr "Remove {0} from my teams"
 
@@ -13602,7 +13605,7 @@ msgstr "Save your position in the Following feed between sessions. New posts wai
 msgid "Saved"
 msgstr "Saved"
 
-#: src/view/shell/desktop/LeftNav.tsx:854
+#: src/view/shell/desktop/LeftNav.tsx:869
 #: src/view/shell/Drawer.tsx:738
 msgctxt "link to bookmarks screen"
 msgid "Saved"
@@ -13702,7 +13705,7 @@ msgstr ""
 msgid "Scroll right"
 msgstr ""
 
-#: src/features/sports/column/SportsFeedColumn.tsx:110
+#: src/features/sports/column/SportsFeedColumn.tsx:109
 msgid "Scroll the sports feed to the top"
 msgstr "Scroll the sports feed to the top"
 
@@ -14225,7 +14228,7 @@ msgstr ""
 
 #: src/Navigation.tsx:279
 #: src/screens/Settings/Settings.tsx:111
-#: src/view/shell/desktop/LeftNav.tsx:870
+#: src/view/shell/desktop/LeftNav.tsx:885
 #: src/view/shell/Drawer.tsx:789
 msgid "Settings"
 msgstr ""
@@ -14589,8 +14592,8 @@ msgstr "Show more posts"
 msgid "Show more replies"
 msgstr ""
 
-#: src/features/sports/column/SportsFeedColumn.tsx:333
-#: src/features/sports/column/SportsFeedColumn.tsx:339
+#: src/features/sports/column/SportsFeedColumn.tsx:334
+#: src/features/sports/column/SportsFeedColumn.tsx:340
 msgid "Show My teams"
 msgstr "Show My teams"
 
@@ -14774,9 +14777,9 @@ msgstr ""
 #: src/screens/SignupQueued.tsx:99
 #: src/screens/SignupQueued.tsx:102
 #: src/screens/Takendown.tsx:89
-#: src/view/shell/desktop/LeftNav.tsx:270
-#: src/view/shell/desktop/LeftNav.tsx:398
-#: src/view/shell/desktop/LeftNav.tsx:401
+#: src/view/shell/desktop/LeftNav.tsx:275
+#: src/view/shell/desktop/LeftNav.tsx:403
+#: src/view/shell/desktop/LeftNav.tsx:406
 msgid "Sign out"
 msgstr ""
 
@@ -14785,7 +14788,7 @@ msgid "Sign Out"
 msgstr ""
 
 #: src/screens/Settings/Settings.tsx:326
-#: src/view/shell/desktop/LeftNav.tsx:267
+#: src/view/shell/desktop/LeftNav.tsx:272
 msgid "Sign out?"
 msgstr ""
 
@@ -15056,20 +15059,20 @@ msgstr "Spoiler mode"
 msgid "Spoiler mode: {0}"
 msgstr "Spoiler mode: {0}"
 
-#: src/features/sports/column/SportsFeedColumn.tsx:118
+#: src/features/sports/column/SportsFeedColumn.tsx:117
 #: src/features/sports/SportsScreen.tsx:16
 #: src/lib/interests.ts:72
 #: src/Navigation.tsx:213
 #: src/screens/Search/modules/ExploreTrendingTopics.tsx:261
-#: src/view/shell/desktop/LeftNav.tsx:634
-#: src/view/shell/desktop/LeftNav.tsx:646
+#: src/view/shell/desktop/LeftNav.tsx:649
+#: src/view/shell/desktop/LeftNav.tsx:661
 #: src/view/shell/desktop/RightNav.tsx:82
 #: src/view/shell/desktop/RightNav.tsx:168
 #: src/view/shell/Drawer.tsx:698
 msgid "Sports"
 msgstr ""
 
-#: src/features/sports/column/SportsFeedColumn.tsx:82
+#: src/features/sports/column/SportsFeedColumn.tsx:81
 msgid "Sports feed"
 msgstr "Sports feed"
 
@@ -15438,11 +15441,11 @@ msgstr "Suspended accounts cannot participate in chat."
 #: src/screens/Settings/Settings.tsx:135
 #: src/screens/Settings/Settings.tsx:147
 #: src/screens/Settings/Settings.tsx:647
-#: src/view/shell/desktop/LeftNav.tsx:355
+#: src/view/shell/desktop/LeftNav.tsx:360
 msgid "Switch account"
 msgstr ""
 
-#: src/view/shell/desktop/LeftNav.tsx:167
+#: src/view/shell/desktop/LeftNav.tsx:172
 msgid "Switch accounts"
 msgstr ""
 
@@ -15457,7 +15460,7 @@ msgid "Switch OTA channel"
 msgstr "Switch OTA channel"
 
 #. placeholder {0}: sanitizeHandle( profile?.handle ?? account.handle, '@', )
-#: src/view/shell/desktop/LeftNav.tsx:364
+#: src/view/shell/desktop/LeftNav.tsx:369
 msgid "Switch to {0}"
 msgstr ""
 
@@ -15891,7 +15894,7 @@ msgstr "The selected video uses an unsupported format."
 msgid "The server appears to be experiencing issues. Please try again in a few moments."
 msgstr ""
 
-#: src/features/sports/column/SportsFeedColumn.tsx:389
+#: src/features/sports/column/SportsFeedColumn.tsx:390
 msgid "The sports feed couldn't load. Try reloading the page."
 msgstr "The sports feed couldn't load. Try reloading the page."
 
@@ -18902,7 +18905,7 @@ msgid "You will be eligible to appear in this Starter Pack again."
 msgstr "You will be eligible to appear in this Starter Pack again."
 
 #: src/screens/Settings/Settings.tsx:327
-#: src/view/shell/desktop/LeftNav.tsx:268
+#: src/view/shell/desktop/LeftNav.tsx:273
 msgid "You will be signed out of all your accounts."
 msgstr ""
 
