@@ -5,9 +5,11 @@ import {atoms as a, useTheme} from '#/alf'
 
 /**
  * League logos (ESPN, like the team logos): light version, plus a dark one when it differs. Same data as the
- * league records' logoUrl / logoUrlDark (score-bot lib/league-logos.json, 2026-11-30). Leagues without a real
- * logo (rugby, NASCAR, and college: ESPN only has a generic ball) are left out and keep their emoji / text;
- * college games and standings use their conference's logo instead.
+ * league records' logoUrl / logoUrlDark (score-bot lib/league-logos.json, 2026-11-30). Where ESPN has none, the
+ * logo comes from Wikimedia Commons, served by the card service (rugby competitions and NASCAR series, 2026-12-19;
+ * credits at https://scores.professorbutts.com/logos/credits); those have no dark version, so they get the light
+ * tile. College has no league logo (ESPN only has a generic ball): college games and standings use their
+ * conference's logo instead.
  */
 type Logo = {logoUrl: string; logoUrlDark?: string}
 const BY_KEY: Record<string, Logo> = {
@@ -119,6 +121,30 @@ const BY_KEY: Record<string, Logo> = {
     logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
     logoUrlDark: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/wnba.png',
   },
+  nascar: {
+    logoUrl:
+      'https://scores.professorbutts.com/logos/commons/league-nascar.png',
+  },
+  oreilly: {
+    logoUrl:
+      'https://scores.professorbutts.com/logos/commons/league-oreilly.png',
+  },
+  rnc: {
+    logoUrl:
+      'https://scores.professorbutts.com/logos/commons/league-rnc.png',
+  },
+  rwc: {
+    logoUrl:
+      'https://scores.professorbutts.com/logos/commons/league-rwc.png',
+  },
+  trc: {
+    logoUrl:
+      'https://scores.professorbutts.com/logos/commons/league-trc.png',
+  },
+  truck: {
+    logoUrl:
+      'https://scores.professorbutts.com/logos/commons/league-truck.png',
+  },
 }
 /** League names the records show ("NFL", "NCAAF") -> league key */
 const BY_NAME: Record<string, string> = {
@@ -154,6 +180,12 @@ const BY_NAME: Record<string, string> = {
   UEL: 'uel',
   USL: 'usl',
   WNBA: 'wnba',
+  NASCAR: 'nascar',
+  "NASCAR O'Reilly": 'oreilly',
+  'NASCAR Truck': 'truck',
+  'Nations Championship': 'rnc',
+  'Rugby Championship': 'trc',
+  'Rugby World Cup': 'rwc',
 }
 /** College conferences (ESPN groups: name, short name, abbreviation) -> logo. College leagues have no league logo. */
 const CONFERENCES: Record<string, string> = {
@@ -318,6 +350,18 @@ const CONFERENCES: Record<string, string> = {
   swac: 'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/swac.png',
   usa: 'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/conference_usa.png',
   wcc: 'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/west_coast.png',
+  'ECAC Hockey':
+    'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/ecac_hockey.png',
+  'East Coast Athletic Conference':
+    'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/ecac_hockey.png',
+  'Sun Belt - East':
+    'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/sun_belt.png',
+  'Sun Belt - West':
+    'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/sun_belt.png',
+  'Southwestern Athletic - East':
+    'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/swac.png',
+  'Southwestern Athletic - West':
+    'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/swac.png',
 }
 
 const COLLEGE = new Set(['NCAAF', 'NCAAM', 'NCAAW', 'CFB', 'FBS', 'FCS'])
