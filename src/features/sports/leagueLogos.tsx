@@ -85,6 +85,11 @@ const BY_KEY: Record<string, Logo> = {
     logoUrlDark:
       'https://a.espncdn.com/i/teamlogos/leagues/500-dark/pgatour.png',
   },
+  pwhl: {
+    logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500/pwhl.png',
+    logoUrlDark:
+      'https://a.espncdn.com/i/teamlogos/leagues/500-dark/pwhl.png',
+  },
   seriea: {
     logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/12.png',
     logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/12.png',
@@ -139,6 +144,7 @@ const BY_NAME: Record<string, string> = {
   NHL: 'nhl',
   NWSL: 'nwsl',
   PGA: 'pga',
+  PWHL: 'pwhl',
   'Premier League': 'epl',
   'Primeira Liga': 'ligap',
   'Scottish Prem': 'spfl',
