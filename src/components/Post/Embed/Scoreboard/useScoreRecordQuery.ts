@@ -1,7 +1,9 @@
+import {useEffect, useMemo} from 'react'
 import {type DidDocument, getPdsEndpoint} from '@atproto/common-web'
 import {AtUri} from '@atproto/syntax'
-import {useQuery} from '@tanstack/react-query'
+import {useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {SCORE_BOT_DID} from '#/lib/scorecard'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {
@@ -10,6 +12,15 @@ import {
   isStandings,
   standingsToLeaderboard,
 } from './leaderboard'
+import {
+  getLiveRefreshInterval,
+  getRecordRefreshInterval,
+  isLiveEntry,
+  isRecordBehind,
+  type LiveEntry,
+  liveUrl,
+  mergeLive,
+} from './live'
 import {
   type Game,
   GAME_COLLECTION,
@@ -24,6 +35,7 @@ export type ScoreRecord =
 
 const useRepoPdsQueryKeyRoot = 'scoreboard-repo-pds'
 const useGameQueryKeyRoot = 'scoreboard-game'
+const liveQueryKeyRoot = 'scoreboard-live'
 
 async function resolvePds(did: string, signal?: AbortSignal) {
   let url: string
@@ -59,12 +71,15 @@ function useRepoPdsQuery(did: string | undefined) {
 
 /**
  * Latest state of a com.professorbutts.sports.game or .leaderboard record,
- * polled while the event is live or about to start.
+ * polled while the event is live or about to start. The score bot's games
+ * also get the card service's newer live state laid over them (./live).
  */
 export function useScoreRecordQuery(gameUri: string | undefined) {
   const uri = gameUri ? new AtUri(gameUri) : undefined
   const did = uri?.host
   const {data: pds, error: pdsError} = useRepoPdsQuery(did)
+  const queryClient = useQueryClient()
+  const liveQueryKey = createQueryKey(liveQueryKeyRoot, {uri: gameUri})
 
   const query = useQuery({
     queryKey: createQueryKey(useGameQueryKeyRoot, {uri: gameUri}),
@@ -99,15 +114,67 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
     refetchInterval: q => {
       const rec = q.state.data
       if (!rec) return false
-      return rec.kind === 'game'
-        ? getRefreshInterval(rec.value)
-        : getLeaderboardRefreshInterval(rec.value)
+      if (rec.kind !== 'game') return getLeaderboardRefreshInterval(rec.value)
+      const live = queryClient.getQueryState<LiveEntry | null>(liveQueryKey)
+      return getRecordRefreshInterval(
+        rec.value,
+        live?.status === 'success' && !!live.data,
+      )
     },
     retry: 1,
   })
 
+  // Between the bot's milestone writes, the card service has the newer state
+  // (score, clock, situation, last play), polled while the game is on or about
+  // to start. Without an entry (a 404, or one that's stale or older than the
+  // record) the record shows as it is; after a failed poll the last entry
+  // stays until the record is newer.
+  const record = query.data
+  const game = record?.kind === 'game' ? record.value : undefined
+  const {data: live} = useQuery({
+    queryKey: liveQueryKey,
+    queryFn: async ({signal}): Promise<LiveEntry | null> => {
+      const res = await fetch(liveUrl(did!, uri!.rkey), {
+        signal,
+        cache: 'no-store',
+      })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`Live state failed: ${res.status}`)
+      const body: unknown = await res.json()
+      return isLiveEntry(body) ? body : null
+    },
+    enabled:
+      did === SCORE_BOT_DID &&
+      uri?.collection === GAME_COLLECTION &&
+      !!game &&
+      getRefreshInterval(game) !== false,
+    staleTime: 10_000,
+    refetchInterval: q => getLiveRefreshInterval(q.state.data),
+    retry: 0,
+    // Also on status changes: the record's poll above depends on it.
+    notifyOnChangeProps: ['data', 'status'],
+  })
+
+  const data = useMemo((): ScoreRecord | undefined => {
+    if (!game || !live) return record
+    const value = mergeLive(game, live)
+    return value === game ? record : {kind: 'game', value}
+  }, [record, game, live])
+
+  // A milestone (or the final) the record in hand doesn't have yet: read the
+  // record now rather than at its next poll.
+  const behind =
+    game && live && isRecordBehind(game, live)
+      ? `${live.status} ${live.recordAt}`
+      : ''
+  const {refetch} = query
+  useEffect(() => {
+    if (behind) void refetch()
+  }, [behind, refetch])
+
   return {
     ...query,
+    data,
     pds,
     did,
     isError: query.isError || !!pdsError,
