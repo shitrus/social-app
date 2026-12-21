@@ -145,6 +145,150 @@ const BY_KEY: Record<string, Logo> = {
     logoUrl:
       'https://scores.professorbutts.com/logos/commons/league-truck.png',
   },
+  aleague: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1308.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/1308.png',
+  },
+  aleaguew: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2402.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2402.png',
+  },
+  arg: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/1.png',
+  },
+  brasileirao: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/85.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/85.png',
+  },
+  bundtwo: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/97.png',
+  },
+  carabao: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/41.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/41.png',
+  },
+  cdf: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/182.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/182.png',
+  },
+  champs: {
+    logoUrl: 'https://a.espncdn.com/combiner/i?img=/i/espn/teamlogos/500/pga_champions_tour.png',
+  },
+  cnl: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2406.png',
+  },
+  copadelrey: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/80.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/80.png',
+  },
+  copalib: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/58.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/58.png',
+  },
+  copasud: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1208.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/1208.png',
+  },
+  coppa: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2192.png',
+  },
+  dpwt: {
+    logoUrl: 'https://a.espncdn.com/combiner/i?img=/i/espn/teamlogos/500/european_tour.png',
+  },
+  euroq: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/56.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/56.png',
+  },
+  facup: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/40.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/40.png',
+  },
+  friendly: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/53.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/53.png',
+  },
+  jleague: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2199.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2199.png',
+  },
+  laligatwo: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/107.png',
+  },
+  leagueone: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/25.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/25.png',
+  },
+  leaguescup: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2410.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2410.png',
+  },
+  leaguetwo: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/26.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/26.png',
+  },
+  liguetwo: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/96.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/96.png',
+  },
+  liv: {
+    logoUrl: 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/livgolf.png',
+    logoUrlDark: 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500-dark/livgolf.png',
+  },
+  opencup: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/69.png',
+  },
+  pokal: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2061.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2061.png',
+  },
+  saudi: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2488.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2488.png',
+  },
+  serieb: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/99.png',
+  },
+  unl: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2395.png',
+  },
+  uwcl: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2408.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2408.png',
+  },
+  wcqaf: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/63.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/63.png',
+  },
+  wcqas: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/62.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/62.png',
+  },
+  wcqeu: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/67.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/67.png',
+  },
+  wcqna: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/64.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/64.png',
+  },
+  wcqoc: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/66.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/66.png',
+  },
+  wcqsa: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/65.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/65.png',
+  },
+  wfriendly: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/70.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/70.png',
+  },
+  wsl: {
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2314.png',
+    logoUrlDark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2314.png',
+  },
 }
 /** League names the records show ("NFL", "NCAAF") -> league key */
 const BY_NAME: Record<string, string> = {
@@ -186,6 +330,49 @@ const BY_NAME: Record<string, string> = {
   'Nations Championship': 'rnc',
   'Rugby Championship': 'trc',
   'Rugby World Cup': 'rwc',
+  '2. Bundesliga': 'bundtwo',
+  'A-League Men': 'aleague',
+  'A-League Women': 'aleaguew',
+  'Brasileirão': 'brasileirao',
+  'CONCACAF Nations League': 'cnl',
+  'Carabao Cup': 'carabao',
+  'Champions Tour': 'champs',
+  'Copa del Rey': 'copadelrey',
+  'Coppa Italia': 'coppa',
+  'Coupe de France': 'cdf',
+  'DFB-Pokal': 'pokal',
+  'DP World Tour': 'dpwt',
+  'Euro Qualifying': 'euroq',
+  'FA Cup': 'facup',
+  'International Friendly': 'friendly',
+  'J1 League': 'jleague',
+  'LIV Golf': 'liv',
+  'LaLiga 2': 'laligatwo',
+  'League One': 'leagueone',
+  'League Two': 'leaguetwo',
+  'Leagues Cup': 'leaguescup',
+  'Libertadores': 'copalib',
+  'Liga Profesional': 'arg',
+  'Ligue 2': 'liguetwo',
+  'NASCAR Cup': 'nascar',
+  'NASCAR Cup Series': 'nascar',
+  "NASCAR O'Reilly Auto Parts Series": 'oreilly',
+  'NASCAR Truck Series': 'truck',
+  'Nations League': 'unl',
+  'Saudi Pro League': 'saudi',
+  'Serie B': 'serieb',
+  'Sudamericana': 'copasud',
+  'The Rugby Championship': 'trc',
+  'U.S. Open Cup': 'opencup',
+  'WC Qualifying AFC': 'wcqas',
+  'WC Qualifying CAF': 'wcqaf',
+  'WC Qualifying CONCACAF': 'wcqna',
+  'WC Qualifying CONMEBOL': 'wcqsa',
+  'WC Qualifying OFC': 'wcqoc',
+  'WC Qualifying UEFA': 'wcqeu',
+  'WSL': 'wsl',
+  "Women's Champions League": 'uwcl',
+  "Women's International Friendly": 'wfriendly',
 }
 /** College conferences (ESPN groups: name, short name, abbreviation) -> logo. College leagues have no league logo. */
 const CONFERENCES: Record<string, string> = {
@@ -362,6 +549,7 @@ const CONFERENCES: Record<string, string> = {
     'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/swac.png',
   'Southwestern Athletic - West':
     'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/swac.png',
+  'Big 10': 'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/big_ten.png',
 }
 
 const COLLEGE = new Set(['NCAAF', 'NCAAM', 'NCAAW', 'CFB', 'FBS', 'FCS'])
