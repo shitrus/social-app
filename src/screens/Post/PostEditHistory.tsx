@@ -1,3 +1,4 @@
+import {useEffect, useRef} from 'react'
 import {View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {moderatePost} from '@bsky/sdk/moderation'
@@ -5,7 +6,6 @@ import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {HITSLOP_10} from '#/lib/constants'
 import {useSetPostTitle} from '#/lib/hooks/useSetPostTitle'
 import {makeProfileLink} from '#/lib/routes/links'
 import {
@@ -16,15 +16,14 @@ import {makeRecordUri} from '#/lib/strings/url-helpers'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {usePostVersionsQuery} from '#/state/queries/post-versions'
+import {useSession} from '#/state/session'
 import {PostMeta} from '#/view/com/util/PostMeta'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
-import {BetaTag} from '#/components/BetaTag'
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {Reply_Stroke2_Corner0_Rounded as ReplyIcon} from '#/components/icons/Reply'
 import {Repost_Stroke2_Corner3_Rounded as RepostIcon} from '#/components/icons/Repost'
 import * as Layout from '#/components/Layout'
-import {Link} from '#/components/Link'
 import {ListMaybePlaceholder} from '#/components/Lists'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import {PostAlerts} from '#/components/moderation/PostAlerts'
@@ -32,7 +31,7 @@ import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
-import {Features, isOnForBetaUser} from '#/analytics/features'
+import {useAnalytics} from '#/analytics'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type Embed as TEmbed, parseEmbed} from '#/types/bsky/post'
@@ -46,6 +45,7 @@ export function PostEditHistoryScreen({route}: Props) {
   const {data, error, isLoading, refetch} = usePostVersionsQuery({uri})
   const versions = data?.versions ?? []
   useSetPostTitle(versions[0]?.author)
+  useViewMetric(versions)
 
   const notFound =
     matchXrpcError(error, app.bsky.feed.getPostVersions) === 'NotFound'
@@ -55,20 +55,9 @@ export function PostEditHistoryScreen({route}: Props) {
       <Layout.Header.Outer>
         <Layout.Header.BackButton />
         <Layout.Header.Content>
-          <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-            <Layout.Header.TitleText>
-              <Trans>Edit history</Trans>
-            </Layout.Header.TitleText>
-            {isOnForBetaUser(Features.PostEditingEnable) && (
-              <Link
-                to={{screen: 'BetaFeaturesSettings'}}
-                label={l`Beta features`}
-                accessibilityHint={l`Opens your beta features settings`}
-                hitSlop={HITSLOP_10}>
-                <BetaTag />
-              </Link>
-            )}
-          </View>
+          <Layout.Header.TitleText>
+            <Trans>Edit history</Trans>
+          </Layout.Header.TitleText>
         </Layout.Header.Content>
         <Layout.Header.Slot />
       </Layout.Header.Outer>
@@ -102,6 +91,26 @@ export function PostEditHistoryScreen({route}: Props) {
       )}
     </Layout.Screen>
   )
+}
+
+function useViewMetric(versions: app.bsky.feed.defs.PostView[]) {
+  const ax = useAnalytics()
+  const {currentAccount} = useSession()
+  const hasLogged = useRef(false)
+  // The route's URI usually has a handle, so use the DID-based one that the
+  // other edit events log
+  const uri = versions[0]?.uri
+  const author = versions[0]?.author.did
+  useEffect(() => {
+    if (hasLogged.current || !uri || !author) return
+    hasLogged.current = true
+    ax.metric('post:editHistory:view', {
+      uri,
+      authorDid: author,
+      versionCount: versions.length,
+      isAuthor: author === currentAccount?.did,
+    })
+  }, [ax, uri, author, versions.length, currentAccount?.did])
 }
 
 /**

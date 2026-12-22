@@ -75,7 +75,6 @@ import {CommunityGuidelinesScreen} from '#/view/screens/CommunityGuidelines'
 import {CopyrightPolicyScreen} from '#/view/screens/CopyrightPolicy'
 import {DebugModScreen} from '#/view/screens/DebugMod'
 import {FeedsScreen} from '#/view/screens/Feeds'
-import {SportsScreen} from '#/features/sports/SportsScreen'
 import {ListsScreen} from '#/view/screens/Lists'
 import {ModerationBlockedAccounts} from '#/view/screens/ModerationBlockedAccounts'
 import {ModerationModlistsScreen} from '#/view/screens/ModerationModlists'
@@ -96,6 +95,7 @@ import {AtmosphereActivityListScreen} from '#/screens/Atmosphere/ActivityList'
 import {BookmarksScreen} from '#/screens/Bookmarks'
 import {CustomFeedScreen} from '#/screens/CustomFeed'
 import {CustomFeedLikedByScreen} from '#/screens/CustomFeed/CustomFeedLikedBy'
+import {DebugComposerScreen} from '#/screens/DebugComposer'
 import {SharedPreferencesTesterScreen} from '#/screens/E2E/SharedPreferencesTesterScreen'
 import {FindContactsFlowScreen} from '#/screens/FindContactsFlowScreen'
 import HashtagScreen from '#/screens/Hashtag'
@@ -154,7 +154,7 @@ import {
   StarterPackScreenShort,
 } from '#/screens/StarterPack/StarterPackScreen'
 import {Wizard} from '#/screens/StarterPack/Wizard'
-import TopicScreen from '#/screens/Topic'
+import TopicFeedScreen from '#/screens/TopicFeed'
 import {VideoFeed} from '#/screens/VideoFeed'
 import {type Theme, useBreakpoints, useTheme} from '#/alf'
 import {
@@ -164,9 +164,11 @@ import {
 import {useAnalytics} from '#/analytics'
 import {setNavigationMetadata} from '#/analytics/metadata'
 import {IS_ANDROID, IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
+import {useLogAppQrOpen} from '#/features/appQrCard/useLogAppQrOpen'
 import {HomeScreen} from '#/features/followingV2/home'
 import {InviteScannerScreen} from '#/features/inviteFriends'
 import {PostImageScreen} from '#/features/postImage'
+import {SportsScreen} from '#/features/sports/SportsScreen'
 import {router} from '#/routes'
 
 const navigationRef = createNavigationContainerRef<RootNavigatorParams>()
@@ -404,6 +406,11 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{title: title(msg`Scan QR code`), requireAuth: true}}
       />
       <Stack.Screen
+        name="DebugComposer"
+        getComponent={() => DebugComposerScreen}
+        options={{title: title(msg`Debug Composer`), requireAuth: true}}
+      />
+      <Stack.Screen
         name="SharedPreferencesTester"
         getComponent={() => SharedPreferencesTesterScreen}
         options={{title: title(msg`Shared Preferences Tester`)}}
@@ -584,8 +591,8 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{title: title(msg`Hashtag`)}}
       />
       <Stack.Screen
-        name="Topic"
-        getComponent={() => TopicScreen}
+        name="TopicFeed"
+        getComponent={() => TopicFeedScreen}
         options={{title: title(msg`Topic`)}}
       />
       <Stack.Group screenLayout={renderMessagesSplitViewLayout}>
@@ -1009,6 +1016,7 @@ function RoutesContainer({
   const emailDialogControl = useEmailDialogControl()
   const closeAllActiveElements = useCloseAllActiveElements()
   const linkingUrl = Linking.useLinkingURL()
+  useLogAppQrOpen(linkingUrl)
 
   /**
    * Handle navigation to the messages tab, or prepares for account switch.

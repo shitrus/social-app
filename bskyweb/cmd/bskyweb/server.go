@@ -24,7 +24,6 @@ import (
 	"time"
 
 	appbsky "github.com/bluesky-social/indigo/api/bsky"
-	chat "github.com/bluesky-social/indigo/api/chat"
 	"github.com/bluesky-social/indigo/atproto/syntax"
 	"github.com/bluesky-social/indigo/util/cliutil"
 	"github.com/bluesky-social/indigo/xrpc"
@@ -47,11 +46,12 @@ type Server struct {
 	httpd        *http.Server
 	metricsHttpd *http.Server
 	xrpcc        *xrpc.Client
-	chatXrpcc    *xrpc.Client
+	chat         *chatClient
 	cfg          *Config
 
 	ipccClient   http.Client
 	featureGates *featureGateCache
+	events       *eventsClient
 
 	// sitemapClient is used for fetching sitemaps from the appview. It has
 	// DisableCompression set to true so that gzipped responses are passed
@@ -63,7 +63,6 @@ type Config struct {
 	debug         bool
 	httpAddress   string
 	appviewHost   string
-	chatHost      string
 	ogcardHost    string
 	linkHost      string
 	ipccHost      string
@@ -76,6 +75,7 @@ func serve(cctx *cli.Context) error {
 	metricsAddress := cctx.String("metrics-address")
 	appviewHost := cctx.String("appview-host")
 	chatHost := cctx.String("chat-host")
+	chatSecret := cctx.String("chat-internal-service-secret")
 	ogcardHost := cctx.String("ogcard-host")
 	linkHost := cctx.String("link-host")
 	ipccHost := cctx.String("ipcc-host")
@@ -115,15 +115,6 @@ func serve(cctx *cli.Context) error {
 		Host:   appviewHost,
 	}
 
-	// optional client for the chat appview, used by /chat/<code> for OG previews.
-	var chatXrpcc *xrpc.Client
-	if chatHost != "" {
-		chatXrpcc = &xrpc.Client{
-			Client: cliutil.NewHttpClient(),
-			Host:   chatHost,
-		}
-	}
-
 	// httpd
 	var (
 		httpTimeout          = 2 * time.Minute
@@ -147,14 +138,13 @@ func serve(cctx *cli.Context) error {
 	// server
 	//
 	server := &Server{
-		echo:      e,
-		xrpcc:     xrpcc,
-		chatXrpcc: chatXrpcc,
+		echo:  e,
+		xrpcc: xrpcc,
+		chat:  newChatClient(chatHost, chatSecret),
 		cfg: &Config{
 			debug:         debug,
 			httpAddress:   httpAddress,
 			appviewHost:   appviewHost,
-			chatHost:      chatHost,
 			ogcardHost:    ogcardHost,
 			linkHost:      linkHost,
 			ipccHost:      ipccHost,
@@ -329,7 +319,9 @@ func serve(cctx *cli.Context) error {
 
 	// generic routes
 	e.GET("/hashtag/:tag", server.WebGeneric)
+	e.GET("/topic", server.WebGeneric)
 	e.GET("/topic/:topic", server.WebGeneric)
+	e.GET("/topics", server.WebGeneric)
 	e.GET("/search", server.WebGenericNoindex)
 	e.GET("/feeds", server.WebGenericNoindex)
 	e.GET("/atmosphere", server.WebGenericNoindex)
@@ -379,7 +371,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/messages/:conversation/requests", server.WebGenericNoindex)
 
 	// profile endpoints; only first populates info
-	e.GET("/profile/:handleOrDID", server.WebProfile)
+	e.GET("/profile/:handleOrDID", server.WebProfile, server.AppQrStoreRedirect)
 	e.GET("/profile/:handleOrDID/follows", server.WebGeneric)
 	e.GET("/profile/:handleOrDID/followers", server.WebGeneric)
 	e.GET("/profile/:handleOrDID/known-followers", server.WebGeneric)
@@ -393,7 +385,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/profile/:ident/rss", server.WebProfileRSS)
 
 	// post endpoints; only first populates info
-	e.GET("/profile/:handleOrDID/post/:rkey", server.WebPost)
+	e.GET("/profile/:handleOrDID/post/:rkey", server.WebPost, server.AppQrStoreRedirect)
 	e.GET("/profile/:handleOrDID/post/:rkey/liked-by", server.WebGeneric)
 	e.GET("/profile/:handleOrDID/post/:rkey/reposted-by", server.WebGeneric)
 	e.GET("/profile/:handleOrDID/post/:rkey/quotes", server.WebGeneric)
@@ -430,6 +422,10 @@ func serve(cctx *cli.Context) error {
 		return err
 	}
 	server.metricsHttpd = metricsHttpd
+	server.events, err = newEventsClient(cctx.String("events-api-host"))
+	if err != nil {
+		log.Warnf("server analytics disabled: %s", err)
+	}
 
 	log.Infof("starting metrics server address=%s", metricsAddress)
 	go func() {
@@ -505,8 +501,9 @@ func (srv *Server) Shutdown() error {
 		}
 	}
 
-	if err := srv.httpd.Shutdown(ctx); err != nil {
-		return errors.Join(shutdownErr, err)
+	shutdownErr = errors.Join(shutdownErr, srv.httpd.Shutdown(ctx))
+	if err := srv.events.Close(ctx); err != nil {
+		shutdownErr = errors.Join(shutdownErr, fmt.Errorf("flushing analytics events: %w", err))
 	}
 
 	return shutdownErr
@@ -540,18 +537,90 @@ func (srv *Server) errorHandler(err error, c echo.Context) {
 	}
 }
 
+func isAndroidUA(ua string) bool {
+	return strings.Contains(ua, "Android")
+}
+
+func isIOSUA(ua string) bool {
+	return strings.Contains(ua, "iPhone") || strings.Contains(ua, "iPad") || strings.Contains(ua, "iPod")
+}
+
 // Handler for redirecting to the download page.
 func (srv *Server) Download(c echo.Context) error {
 	ua := c.Request().UserAgent()
-	if strings.Contains(ua, "Android") {
+	if isAndroidUA(ua) {
 		return c.Redirect(http.StatusFound, "https://play.google.com/store/apps/details?id=xyz.blueskyweb.app")
 	}
 
-	if strings.Contains(ua, "iPhone") || strings.Contains(ua, "iPad") || strings.Contains(ua, "iPod") {
+	if isIOSUA(ua) {
 		return c.Redirect(http.StatusFound, "https://apps.apple.com/tr/app/bluesky-social/id6444370199")
 	}
 
 	return c.Redirect(http.StatusFound, "/")
+}
+
+// Value of the `ref` query param on links encoded in the web app's logged-out
+// QR card. Must match APP_QR_REF in src/features/appQrCard/urls.ts.
+const appQrRef = "web_qr"
+
+// App Store campaign link. `pt` is our provider token and `ct` the campaign,
+// which App Store Connect reports installs under.
+const appQrAppStoreURL = "https://apps.apple.com/app/apple-store/id6444370199?pt=125740344&ct=" + appQrRef + "&mt=8"
+
+// Play Store link whose install referrer carries the campaign and the scanned
+// path. Play Console reports installs by the UTM values, and the app reads the
+// referrer on first launch to attribute the install.
+func appQrPlayStoreURL(path string) string {
+	referrer := url.Values{}
+	referrer.Set("utm_source", appQrRef)
+	referrer.Set("utm_medium", "qr")
+	referrer.Set("utm_campaign", appQrRef)
+	referrer.Set("utm_content", path)
+
+	query := url.Values{}
+	query.Set("id", "xyz.blueskyweb.app")
+	query.Set("referrer", referrer.Encode())
+	return "https://play.google.com/store/apps/details?" + query.Encode()
+}
+
+// Sends phones that scanned the web app's QR card to their app store, tagged so
+// installs can be attributed to the card. A phone with the app installed opens
+// these links in the app and never makes this request, so a phone that gets
+// here does not have it. Everything else falls through to the normal page.
+func (srv *Server) AppQrStoreRedirect(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if c.QueryParam("ref") != appQrRef {
+			return next(c)
+		}
+
+		var target, store string
+		ua := c.Request().UserAgent()
+		if isAndroidUA(ua) {
+			target = appQrPlayStoreURL(c.Request().URL.Path)
+			store = "playStore"
+		} else if isIOSUA(ua) {
+			target = appQrAppStoreURL
+			store = "appStore"
+		} else {
+			return next(c)
+		}
+
+		// The response depends on the user agent, so keep caches from serving
+		// it to other devices.
+		c.Response().Header().Set("Cache-Control", "no-store")
+		if err := c.Redirect(http.StatusFound, target); err != nil {
+			return err
+		}
+		qrContext := "profile"
+		if c.Param("rkey") != "" {
+			qrContext = "post"
+		}
+		srv.events.Track("appQrCard:storeRedirect", map[string]string{
+			"context": qrContext,
+			"store":   store,
+		})
+		return nil
+	}
 }
 
 // Handler for proxying top-level paths to link service, which ends up serving a redirect
@@ -805,8 +874,8 @@ func (srv *Server) WebStarterPack(c echo.Context) error {
 		return c.Render(http.StatusOK, "starterpack.html", data)
 	}
 	data["title"] = rec.Name
-	data["starterPackURI"] = spv.StarterPack.Uri;
-	
+	data["starterPackURI"] = spv.StarterPack.Uri
+
 	if srv.cfg.ogcardHost != "" {
 		data["imgThumbUrl"] = fmt.Sprintf("%s/start/%s/%s", srv.cfg.ogcardHost, identifier, rkey)
 	}
@@ -829,19 +898,18 @@ func (srv *Server) WebChatInvite(c echo.Context) error {
 	if !chatInviteCodeRe.MatchString(code) {
 		return c.Render(http.StatusOK, "chatinvite.html", data)
 	}
-	if srv.chatXrpcc == nil {
+	if srv.chat == nil {
 		return c.Render(http.StatusOK, "chatinvite.html", data)
 	}
 
-	out, err := chat.GroupGetJoinLinkPreviews(ctx, srv.chatXrpcc, []string{code})
+	preview, err := srv.chat.getJoinLinkPreview(ctx, code)
 	if err != nil {
 		log.Errorf("failed to fetch chat invite preview for code=%s: %v", code, err)
 		return c.Render(http.StatusOK, "chatinvite.html", data)
 	}
-	if len(out.JoinLinkPreviews) == 0 {
+	if preview == nil {
 		return c.Render(http.StatusOK, "chatinvite.html", data)
 	}
-	preview := out.JoinLinkPreviews[0]
 
 	data["title"] = preview.Name
 	if srv.cfg.ogcardHost != "" {

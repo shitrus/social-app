@@ -33,6 +33,11 @@ func run(args []string) {
 			Usage:  "run the server",
 			Action: serve,
 			Flags: []cli.Flag{
+				&cli.StringFlag{
+					Name:    "events-api-host",
+					Usage:   "Analytics API host; empty disables server events",
+					EnvVars: []string{"EVENTS_API_HOST"},
+				},
 				&cli.BoolFlag{
 					Name:    "feature-gate-bootstrap",
 					Usage:   "Embed a cached feature-gate fallback in app HTML",
@@ -69,6 +74,11 @@ func run(args []string) {
 					Usage:    "scheme, hostname, and port of chat appview",
 					Required: false,
 					EnvVars:  []string{"CHAT_HOST"},
+				},
+				&cli.StringFlag{
+					Name:    "chat-internal-service-secret",
+					Usage:   "Secret for signing Chat join-link preview requests",
+					EnvVars: []string{"CHAT_INTERNAL_SERVICE_SECRET"},
 				},
 				&cli.StringFlag{
 					Name:     "http-address",

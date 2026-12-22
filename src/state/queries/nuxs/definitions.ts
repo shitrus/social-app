@@ -9,6 +9,7 @@ export enum Nux {
   ActivitySubscriptions = 'ActivitySubscriptions',
   AtmosphereNux = 'AtmosphereNux',
   AtmosphereFirstActionWelcomeDialog = 'AtmosphereFirstActionWelcomeDialog',
+  AtmosphereActivityFeedHint = 'AtmosphereActivityFeedHint',
   AgeAssuranceDismissibleNotice = 'AgeAssuranceDismissibleNotice',
   AgeAssuranceDismissibleFeedBanner = 'AgeAssuranceDismissibleFeedBanner',
   BookmarksAnnouncement = 'BookmarksAnnouncement',
@@ -19,6 +20,8 @@ export enum Nux {
   GroupChatsAnnouncement = 'GroupChatsAnnouncement',
   InviteFriendsAnnouncement = 'InviteFriendsAnnouncement',
   IPadBetaAnnouncement = 'IPadBetaAnnouncement',
+  EditPostsAnnouncement = 'EditPostsAnnouncement',
+  PostViewCountHint = 'PostViewCountHint',
 
   /*
    * Blocking announcements. New IDs are required for each new announcement.
@@ -51,6 +54,10 @@ export type AppNux = BaseNux<
     }
   | {
       id: Nux.AtmosphereFirstActionWelcomeDialog
+      data: undefined
+    }
+  | {
+      id: Nux.AtmosphereActivityFeedHint
       data: undefined
     }
   | {
@@ -97,6 +104,14 @@ export type AppNux = BaseNux<
       id: Nux.IPadBetaAnnouncement
       data: undefined
     }
+  | {
+      id: Nux.EditPostsAnnouncement
+      data: undefined
+    }
+  | {
+      id: Nux.PostViewCountHint
+      data: undefined
+    }
 >
 
 export const NuxSchemas: Record<Nux, zod.ZodObject<any> | undefined> = {
@@ -106,6 +121,7 @@ export const NuxSchemas: Record<Nux, zod.ZodObject<any> | undefined> = {
   [Nux.ActivitySubscriptions]: undefined,
   [Nux.AtmosphereNux]: undefined,
   [Nux.AtmosphereFirstActionWelcomeDialog]: undefined,
+  [Nux.AtmosphereActivityFeedHint]: undefined,
   [Nux.AgeAssuranceDismissibleNotice]: undefined,
   [Nux.AgeAssuranceDismissibleFeedBanner]: undefined,
   [Nux.PolicyUpdate202508]: undefined,
@@ -117,4 +133,6 @@ export const NuxSchemas: Record<Nux, zod.ZodObject<any> | undefined> = {
   [Nux.GroupChatsAnnouncement]: undefined,
   [Nux.InviteFriendsAnnouncement]: undefined,
   [Nux.IPadBetaAnnouncement]: undefined,
+  [Nux.EditPostsAnnouncement]: undefined,
+  [Nux.PostViewCountHint]: undefined,
 }

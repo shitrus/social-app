@@ -25,6 +25,10 @@ import {
   useHasThreadItemPostNumber,
 } from '#/screens/PostThread/components/ThreadItemPostNumber'
 import {atoms as a, useTheme} from '#/alf'
+import {
+  AtmospherePostEmbed,
+  getAtmospherePostEmbedContent,
+} from '#/components/atmosphere/AtmospherePostEmbed'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {GalleryBleed} from '#/components/images/Gallery'
 import {ContentHider} from '#/components/moderation/ContentHider'
@@ -50,7 +54,6 @@ import {
   type EmbedType,
   parseEmbed,
 } from '#/types/bsky/post'
-import {AtmosphereEmbed, getAtmosphereEmbedContent} from './AtmosphereEmbed'
 import {ChatInviteEmbed} from './ChatInviteEmbed'
 import {ExternalEmbed} from './ExternalEmbed'
 import {ModeratedFeedEmbed} from './FeedEmbed'
@@ -119,11 +122,11 @@ function MediaEmbed({
       )
     }
     case 'link': {
-      if (ax.features.enabled(ax.features.PostAtmosphereEmbedEnable)) {
-        const content = getAtmosphereEmbedContent(embed.view)
+      if (ax.features.enabled(ax.features.AtmosphereScreenEnable)) {
+        const content = getAtmospherePostEmbedContent(embed.view)
         if (content) {
           return (
-            <AtmosphereEmbed
+            <AtmospherePostEmbed
               {...rest}
               content={content}
               external={embed.view.external}

@@ -24,9 +24,9 @@ let mockOpts: ModerationOpts | undefined
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
     features: {
-      PostAtmosphereEmbedEnable: 'post_atmosphere_embed:enable',
+      AtmosphereScreenEnable: 'atmosphere_screen:enable',
       enabled: (feature: string) =>
-        feature === 'post_atmosphere_embed:enable' && mockEnabled,
+        feature === 'atmosphere_screen:enable' && mockEnabled,
     },
   }),
 }))
@@ -55,7 +55,7 @@ jest.mock('#/components/moderation/ContentHider', () => {
       createElement(View, {...props, testID: 'contentHider'}),
   }
 })
-jest.mock('#/components/atmosphere/StandardSite/Document', () => {
+jest.mock('#/components/atmosphere/standardSite/Document', () => {
   const {View} =
     jest.requireActual<typeof import('react-native')>('react-native')
   const {createElement} = jest.requireActual<typeof import('react')>('react')
@@ -64,7 +64,7 @@ jest.mock('#/components/atmosphere/StandardSite/Document', () => {
       createElement(View, {...props, testID: 'document'}),
   }
 })
-jest.mock('#/components/atmosphere/StandardSite/PublicationCard', () => {
+jest.mock('#/components/atmosphere/standardSite/PublicationCard', () => {
   const {View} =
     jest.requireActual<typeof import('react-native')>('react-native')
   const {createElement} = jest.requireActual<typeof import('react')>('react')
@@ -96,6 +96,11 @@ jest.mock('./AtCard', () => {
 })
 jest.mock('./AtCard/providers', () => ({
   getAtCardProvider: () => (mockAtProvider ? {} : undefined),
+}))
+// The sports scoreboard pulls in the animated layout code, which isn't under test
+jest.mock('./Scoreboard', () => ({
+  getScoreboardAttachment: () => undefined,
+  ScoreboardEmbed: () => null,
 }))
 jest.mock('./StandardSiteEmbed', () => {
   const {View} =

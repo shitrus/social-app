@@ -207,7 +207,12 @@ function NativeStackNavigator({
           ) : (
             <DesktopLeftNav routeName={activeRoute.name} />
           )}
-          {!isMobile && <DesktopRightNav routeName={activeRoute.name} />}
+          {!isMobile && (
+            <DesktopRightNav
+              routeName={activeRoute.name}
+              routeParams={activeRoute.params}
+            />
+          )}
           {!isMobile && <SportsFeedColumn routeName={activeRoute.name} />}
         </>
       )}
