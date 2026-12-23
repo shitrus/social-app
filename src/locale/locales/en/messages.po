@@ -1965,7 +1965,7 @@ msgstr ""
 msgid "Add another post"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:2602
+#: src/view/com/composer/Composer.tsx:2601
 msgid "Add another post to thread"
 msgstr ""
 
@@ -2861,7 +2861,7 @@ msgstr ""
 msgid "Are you sure you want to rescind your request to join {0}?"
 msgstr "Are you sure you want to rescind your request to join {0}?"
 
-#: src/view/com/composer/Composer.tsx:1988
+#: src/view/com/composer/Composer.tsx:1987
 msgid "Are you sure you'd like to discard this post?"
 msgstr ""
 
@@ -3638,8 +3638,8 @@ msgstr "Camera access needed"
 #: src/screens/Settings/Settings.tsx:330
 #: src/screens/Takendown.tsx:107
 #: src/screens/Takendown.tsx:110
-#: src/view/com/composer/Composer.tsx:2092
-#: src/view/com/composer/Composer.tsx:2103
+#: src/view/com/composer/Composer.tsx:2091
+#: src/view/com/composer/Composer.tsx:2102
 #: src/view/com/composer/photos/EditImageDialog.web.tsx:44
 #: src/view/com/composer/photos/EditImageDialog.web.tsx:53
 #: src/view/shell/desktop/LeftNav.tsx:276
@@ -4315,7 +4315,7 @@ msgstr ""
 msgid "Closes password update alert"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:2101
+#: src/view/com/composer/Composer.tsx:2100
 msgid "Closes post composer and discards post draft"
 msgstr ""
 
@@ -4382,7 +4382,7 @@ msgid "Compose new post"
 msgstr ""
 
 #. placeholder {0}: MAX_GRAPHEME_LENGTH || 0
-#: src/view/com/composer/Composer.tsx:1947
+#: src/view/com/composer/Composer.tsx:1946
 msgid "Compose posts up to {0, plural, other {# characters}} in length"
 msgstr ""
 
@@ -4390,11 +4390,11 @@ msgstr ""
 msgid "Compose reply"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:2993
+#: src/view/com/composer/Composer.tsx:2992
 msgid "Compressing GIF..."
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:2995
+#: src/view/com/composer/Composer.tsx:2994
 msgid "Compressing video..."
 msgstr ""
 
@@ -5335,7 +5335,7 @@ msgstr ""
 
 #: src/components/PostControls/PostMenu/PostMenuItems.tsx:840
 #: src/components/PostControls/PostMenu/PostMenuItems.tsx:842
-#: src/view/com/composer/Composer.tsx:1959
+#: src/view/com/composer/Composer.tsx:1958
 msgid "Delete post"
 msgstr ""
 
@@ -5513,7 +5513,7 @@ msgstr ""
 #: src/screens/Profile/Header/EditProfileDialog.tsx:102
 #: src/view/com/composer/Composer.tsx:1679
 #: src/view/com/composer/Composer.tsx:1730
-#: src/view/com/composer/Composer.tsx:1995
+#: src/view/com/composer/Composer.tsx:1994
 #: src/view/com/composer/drafts/DraftItem.tsx:261
 #: src/view/com/composer/drafts/DraftsButton.tsx:140
 msgid "Discard"
@@ -5536,7 +5536,7 @@ msgid "Discard draft?"
 msgstr ""
 
 #: src/view/com/composer/Composer.tsx:1694
-#: src/view/com/composer/Composer.tsx:1987
+#: src/view/com/composer/Composer.tsx:1986
 msgid "Discard post?"
 msgstr ""
 
@@ -5580,7 +5580,7 @@ msgstr ""
 msgid "Dismiss banner"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:2935
+#: src/view/com/composer/Composer.tsx:2934
 msgid "Dismiss error"
 msgstr ""
 
@@ -6276,7 +6276,7 @@ msgstr ""
 msgid "Equal-height cards"
 msgstr "Equal-height cards"
 
-#: src/view/com/composer/Composer.tsx:3013
+#: src/view/com/composer/Composer.tsx:3012
 #: src/view/com/util/error/ErrorScreen.tsx:40
 msgid "Error"
 msgstr ""
@@ -7634,7 +7634,7 @@ msgstr "Get the Bluesky app"
 msgid "GIF"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:3018
+#: src/view/com/composer/Composer.tsx:3017
 msgid "GIF uploaded"
 msgstr ""
 
@@ -8732,7 +8732,7 @@ msgid "It’s trending"
 msgstr "It’s trending"
 
 #. placeholder {0}: videoState.jobId
-#: src/view/com/composer/Composer.tsx:2954
+#: src/view/com/composer/Composer.tsx:2953
 msgid "Job ID: {0}"
 msgstr ""
 
@@ -11155,7 +11155,7 @@ msgid "Open drawer menu"
 msgstr ""
 
 #: src/screens/Messages/components/MessageComposer.tsx:268
-#: src/view/com/composer/Composer.tsx:2579
+#: src/view/com/composer/Composer.tsx:2578
 msgid "Open emoji picker"
 msgstr ""
 
@@ -12130,7 +12130,7 @@ msgstr "Portrait, square, and landscape frames as plain children. The frames, no
 msgid "Post"
 msgstr "Post"
 
-#: src/view/com/composer/Composer.tsx:2169
+#: src/view/com/composer/Composer.tsx:2168
 msgctxt "action"
 msgid "Post"
 msgstr ""
@@ -12166,7 +12166,7 @@ msgctxt "notifications tab"
 msgid "Post alerts"
 msgstr "Post alerts"
 
-#: src/view/com/composer/Composer.tsx:2167
+#: src/view/com/composer/Composer.tsx:2166
 msgctxt "action"
 msgid "Post All"
 msgstr ""
@@ -12465,11 +12465,11 @@ msgstr ""
 msgid "Privacy violation of a minor"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:3007
+#: src/view/com/composer/Composer.tsx:3006
 msgid "Processing GIF..."
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:3009
+#: src/view/com/composer/Composer.tsx:3008
 msgid "Processing video..."
 msgstr ""
 
@@ -12548,22 +12548,22 @@ msgid "Publication: {0}"
 msgstr "Publication: {0}"
 
 #. Accessibility label for button to publish a single post
-#: src/view/com/composer/Composer.tsx:2153
+#: src/view/com/composer/Composer.tsx:2152
 msgid "Publish post"
 msgstr ""
 
 #. Accessibility label for button to publish multiple posts in a thread
-#: src/view/com/composer/Composer.tsx:2148
+#: src/view/com/composer/Composer.tsx:2147
 msgid "Publish posts"
 msgstr ""
 
 #. Accessibility label for button to publish multiple replies in a thread
-#: src/view/com/composer/Composer.tsx:2137
+#: src/view/com/composer/Composer.tsx:2136
 msgid "Publish replies"
 msgstr ""
 
 #. Accessibility label for button to publish a single reply
-#: src/view/com/composer/Composer.tsx:2142
+#: src/view/com/composer/Composer.tsx:2141
 msgid "Publish reply"
 msgstr ""
 
@@ -13298,7 +13298,7 @@ msgstr ""
 msgid "Reply"
 msgstr "Reply"
 
-#: src/view/com/composer/Composer.tsx:2165
+#: src/view/com/composer/Composer.tsx:2164
 msgctxt "action"
 msgid "Reply"
 msgstr ""
@@ -17665,7 +17665,7 @@ msgstr ""
 msgid "Unsupported clipboard content"
 msgstr "Unsupported clipboard content"
 
-#: src/view/com/composer/Composer.tsx:1867
+#: src/view/com/composer/Composer.tsx:1866
 msgid "Unsupported video type: {mimeType}"
 msgstr ""
 
@@ -17776,7 +17776,7 @@ msgstr ""
 msgid "Upload from Library"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:3000
+#: src/view/com/composer/Composer.tsx:2999
 msgid "Uploading GIF..."
 msgstr ""
 
@@ -17794,7 +17794,7 @@ msgstr ""
 msgid "Uploading scorecard..."
 msgstr "Uploading scorecard..."
 
-#: src/view/com/composer/Composer.tsx:3002
+#: src/view/com/composer/Composer.tsx:3001
 msgid "Uploading video..."
 msgstr ""
 
@@ -18096,7 +18096,7 @@ msgstr ""
 msgid "Video settings"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:3020
+#: src/view/com/composer/Composer.tsx:3019
 msgid "Video uploaded"
 msgstr ""
 
@@ -18924,7 +18924,7 @@ msgstr ""
 msgid "Write a post"
 msgstr ""
 
-#: src/view/com/composer/Composer.tsx:1946
+#: src/view/com/composer/Composer.tsx:1945
 msgid "Write post"
 msgstr ""
 
