@@ -21,6 +21,10 @@ jest.mock('#/lexicons', () => ({
   com: {atproto: {repo: {putRecord: 'put', deleteRecord: 'delete'}}},
 }))
 
+jest.mock('#/state/queries/post-feed', () => ({
+  RQKEY: (feed: string) => ['post-feed', feed, {}],
+}))
+
 // The first test compiles the modules too, which takes a while on a busy machine
 jest.setTimeout(120_000)
 
@@ -384,6 +388,27 @@ describe('saved teams', () => {
     await panel.remove(BENGALS)
     expect(panel.teams()).toEqual([team('nfl', 'PHI')])
     expect(takeWrites()).toEqual([`delete ${ANN}/${ITEM}/favorites-nfl-cin`])
+  })
+
+  it('loads the My teams feed anew after a team is added or removed', async () => {
+    const reloads = jest.spyOn(
+      reactQuery.QueryClient.prototype,
+      'invalidateQueries',
+    )
+    const feedReloads = () =>
+      reloads.mock.calls.filter(([x]) =>
+        String(x?.queryKey?.[1]).endsWith('/myteams'),
+      ).length
+    const panel = openPage(ANN).openPanel()
+    await settle()
+    expect(feedReloads()).toBe(0)
+    await panel.add(EAGLES)
+    await settle()
+    expect(feedReloads()).toBe(1)
+    await panel.remove(EAGLES)
+    await settle()
+    expect(feedReloads()).toBe(2)
+    expect(takeWrites()).toHaveLength(3)
   })
 
   it('writes the list record only where there is none', async () => {

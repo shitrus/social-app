@@ -20,9 +20,11 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
+import {NewPostsPill} from '#/components/NewPostsPill'
 import {Text} from '#/components/Typography'
 import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {useFavoriteActions, useFavoritesSync} from '../favorites'
+import {SignInForTeams} from '../SignInForTeams'
 import {SpoilerModeMenu} from '../SpoilerToggle'
 import {AddTeam} from '../SportsPanel'
 import {type FavoriteTeam, useFavoriteTeams} from '../state'
@@ -40,6 +42,7 @@ import {
   type SportsFeedKey,
   useSportsColumnFeed,
 } from './state'
+import {useNewPosts} from './useNewPosts'
 
 const POLL_INTERVAL = 60e3
 
@@ -152,14 +155,20 @@ function SportsFeedColumnInner() {
       {feedKey === 'myteams' && hasSession ? (
         <MyTeamsBar adding={adding} setAdding={setAdding} />
       ) : null}
-      <View style={[a.flex_1, {minHeight: 0}]}>
+      <View style={[a.flex_1, a.overflow_hidden, {minHeight: 0}]}>
         <ErrorBoundary renderError={() => <ColumnError />}>
-          <SportsFeed
-            key={feedKey}
-            feedKey={feedKey}
-            scrollElRef={scrollElRef}
-            onAddTeam={hasSession ? openAddTeam : undefined}
-          />
+          {feedKey === 'myteams' && !hasSession ? (
+            <View style={[a.p_xl]}>
+              <SignInForTeams />
+            </View>
+          ) : (
+            <SportsFeed
+              key={feedKey}
+              feedKey={feedKey}
+              scrollElRef={scrollElRef}
+              onAddTeam={hasSession ? openAddTeam : undefined}
+            />
+          )}
         </ErrorBoundary>
       </View>
     </View>
@@ -283,6 +292,7 @@ function SportsFeed({
   const {hasSession} = useSession()
   const feedFeedback = useFeedFeedback(undefined, hasSession, 'feed')
   const feed: FeedDescriptor = `feedgen|${SPORTS_FEEDS[feedKey]}`
+  const {hasNew, loadNew, feedProps} = useNewPosts(feed, scrollElRef)
 
   const renderEmptyState = useCallback(
     () => <EmptyState feedKey={feedKey} onAddTeam={onAddTeam} />,
@@ -300,9 +310,15 @@ function SportsFeed({
             enabled
             feed={feed}
             pollInterval={POLL_INTERVAL}
+            {...feedProps}
             scrollElRef={scrollElRef}
             renderEmptyState={renderEmptyState}
             headerOffset={0}
+          />
+          <NewPostsPill
+            visible={hasNew}
+            onPress={loadNew}
+            style={[a.absolute, a.z_10, {top: 12, left: 0, right: 0}]}
           />
         </InSportsColumnContext.Provider>
       </FeedFeedbackProvider>
