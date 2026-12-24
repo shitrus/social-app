@@ -112,7 +112,11 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {SHIFTED_CENTER} from '#/features/sports/column/const'
-import {useSportsColumnFits} from '#/features/sports/column/layout'
+import {
+  hasSportsPanel,
+  sportsButtonOpens,
+  useSportsColumnFits,
+} from '#/features/sports/column/layout'
 import {
   setSportsColumnOpen,
   useSportsColumnOpen,
@@ -624,12 +628,20 @@ function SportsNavItem({minimal}: {minimal: boolean}) {
   // The Sports column closed (its X) and room for it: Sports opens it again, on Home, where it lives (Cyrus
   // 2026-12-16: "when i click the sports on the left tab, it opens it up"). Otherwise this opens the Sports panel in
   // the right sidebar (or the Sports screen when there's no sidebar).
-  const selected = rightNavVisible && open
+  const selected =
+    routeName === 'Sports' ||
+    (open && hasSportsPanel(routeName, rightNavVisible))
   const onPress = () => {
-    if (columnFits && !columnOpen) {
+    const opens = sportsButtonOpens({
+      routeName,
+      rightNavVisible,
+      columnFits,
+      columnOpen,
+    })
+    if (opens === 'column') {
       setSportsColumnOpen(true)
       if (routeName !== 'Home') navigation.navigate('Home')
-    } else if (rightNavVisible) toggleSportsPanel()
+    } else if (opens === 'panel') toggleSportsPanel()
     else navigation.navigate('Sports')
   }
   return (
@@ -787,6 +799,11 @@ export function DesktopLeftNav({
           <NavSignupCard />
         </View>
       ) : null}
+      {!hasSession && (
+        <View style={[!leftNavMinimal && a.pt_md, a.align_start]}>
+          <SportsNavItem minimal={leftNavMinimal} />
+        </View>
+      )}
       {hasSession && (
         <>
           <NavItem

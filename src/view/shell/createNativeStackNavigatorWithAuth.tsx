@@ -202,11 +202,9 @@ function NativeStackNavigator({
       </View>
       {IS_WEB && (
         <>
-          {showBottomBar ? (
-            <BottomBarWeb />
-          ) : (
-            <DesktopLeftNav routeName={activeRoute.name} />
-          )}
+          {showBottomBar && <BottomBarWeb />}
+          {/* Sports fork: signed out it stands beside the bottom bar too, with the way into Sports */}
+          {!isMobile && <DesktopLeftNav routeName={activeRoute.name} />}
           {!isMobile && (
             <DesktopRightNav
               routeName={activeRoute.name}

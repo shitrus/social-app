@@ -34,6 +34,7 @@ import {
 } from '#/features/appQrCard'
 import {SidebarLiveEventFeedsBanner} from '#/features/liveEvents/components/SidebarLiveEventFeedsBanner'
 import {SHIFTED_RIGHT} from '#/features/sports/column/const'
+import {hasSportsPanel} from '#/features/sports/column/layout'
 import {SportsPanel} from '#/features/sports/SportsPanel'
 import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 
@@ -147,7 +148,8 @@ export function DesktopRightNav({
   const qrCardOverlaps =
     windowWidth - APP_QR_CARD_MARGIN - APP_QR_CARD_WIDTH < right
 
-  if (sportsOpen) {
+  const canOpenSports = hasSportsPanel(routeName, rightNavVisible)
+  if (sportsOpen && canOpenSports) {
     return (
       <SportsColumn
         gutters={gutters}
@@ -178,18 +180,20 @@ export function DesktopRightNav({
       ]}>
       {!isSearchScreen && <DesktopSearch />}
 
-      <Button
-        label={_(msg`Open Sports`)}
-        size="small"
-        variant="ghost"
-        color="secondary"
-        style={[a.justify_start]}
-        onPress={toggleSportsPanel}>
-        <ButtonIcon icon={TrophyIcon} />
-        <ButtonText>
-          <Trans>Sports</Trans>
-        </ButtonText>
-      </Button>
+      {canOpenSports && (
+        <Button
+          label={_(msg`Open Sports`)}
+          size="small"
+          variant="ghost"
+          color="secondary"
+          style={[a.justify_start]}
+          onPress={toggleSportsPanel}>
+          <ButtonIcon icon={TrophyIcon} />
+          <ButtonText>
+            <Trans>Sports</Trans>
+          </ButtonText>
+        </Button>
+      )}
 
       {hasSession && (
         <>
