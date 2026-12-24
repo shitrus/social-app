@@ -264,9 +264,11 @@ export function useGameSocial(uri: string, live: boolean) {
   })
 }
 
+/** A game's whole record. The bot refuses visitors, so signed out it isn't asked. */
 export function usePanelGame(rkey: string, live: boolean) {
   const auth = useScorecardAuth()
   return useQuery({
+    enabled: !!auth,
     queryKey: ['sports-panel', 'game', rkey],
     queryFn: ({signal}) =>
       scorecardCall<{record: Game}>(

@@ -3,7 +3,6 @@ import {Pressable, TextInput, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {errorText, searchScorecards} from '#/lib/scorecard'
-import {usePreferencesQuery} from '#/state/queries/preferences'
 import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -20,6 +19,7 @@ import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icon
 import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
 import {
   getEarlyEnd,
+  getGameNumberLabel,
   getPlaceholder,
   getUnsetStart,
   getWinner,
@@ -42,11 +42,15 @@ import {
 import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
 import {labelWithoutEmoji, LeagueLogo} from './leagueLogos'
-import {noteText, statusText} from './panelText'
+import {
+  coveredStatusText,
+  gameFromList,
+  noteText,
+  statusText,
+} from './panelText'
 import {RankingsSection, useFollowerCount} from './Rankings'
-import {SPOILER_LABELER_DID} from './spoilerLabels'
-import {favoriteKeys, isGameCovered, teamKey, toggledGame} from './spoilerRules'
-import {useSaveSpoilerSettings} from './spoilers'
+import {SignInForTeams} from './SignInForTeams'
+import {type GameCover, useGameCover} from './spoilers'
 import {SpoilerRow} from './SpoilerToggle'
 import {
   type FavoriteTeam,
@@ -54,7 +58,6 @@ import {
   toggleLeagueCollapsed,
   useCollapsedLeagues,
   useFavoriteTeams,
-  useSpoilerSettings,
 } from './state'
 import {TeamLogo} from './TeamLogo'
 import {WatchersRow} from './WatchersRow'
@@ -117,11 +120,19 @@ function Logo({uri}: {uri?: string}) {
   return <TeamLogo uri={uri} size={LOGO} />
 }
 
-function SideRow({game, at}: {game: PanelGame; at: 'away' | 'home'}) {
+function SideRow({
+  game,
+  at,
+  covered,
+}: {
+  game: PanelGame
+  at: 'away' | 'home'
+  covered: boolean
+}) {
   const t = useTheme()
   const side: PanelSide = game[at]
-  const showScore = showsScore(game)
-  const winner = getWinner(game) === at
+  const showScore = !covered && showsScore(game)
+  const winner = !covered && getWinner(game) === at
   const tennis = game.sport === 'tennis'
   // A side that isn't known yet says what will fill it.
   const waiting = getPlaceholder(side)
@@ -162,11 +173,13 @@ function SideRow({game, at}: {game: PanelGame; at: 'away' | 'home'}) {
 
 function ExpandedGame({game}: {game: PanelGame}) {
   const live = isOn(game)
+  const {currentAccount} = useSession()
   const {data, isError, isLoading} = usePanelGame(game.rkey, live)
+  const record = currentAccount ? data?.record : gameFromList(game)
   return (
     <View style={[a.gap_sm]}>
-      {data ? (
-        <ScoreboardGameCard game={data.record} />
+      {record ? (
+        <ScoreboardGameCard game={record} />
       ) : isLoading ? (
         <Muted>
           <Trans>Loading…</Trans>
@@ -183,45 +196,57 @@ function ExpandedGame({game}: {game: PanelGame}) {
   )
 }
 
-/** Covers or shows one game's score posts, against what spoiler mode would do (only while spoiler mode is on). */
-function SpoilerEye({game}: {game: PanelGame}) {
+/** Covers or shows one game's score, here and in posts, against what spoiler mode would do. */
+function SpoilerEye({game, cover}: {game: PanelGame; cover: GameCover}) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const {hasSession, currentAccount} = useSession()
-  const settings = useSpoilerSettings()
-  const favorites = useFavoriteTeams(currentAccount?.did)
-  const save = useSaveSpoilerSettings()
-  const {data: preferences} = usePreferencesQuery()
-  const subscribed = !!preferences?.moderationPrefs.labelers.some(
-    x => x.did === SPOILER_LABELER_DID,
-  )
-  if (!hasSession || !subscribed || settings.mode === 'off') return null
-  const uri = gameUri(game.rkey)
-  const teams = [game.away, game.home]
-    .filter(s => s?.abbreviation && !getPlaceholder(s))
-    .map(s => teamKey(game.league, s.abbreviation as string))
-  const favs = favoriteKeys(favorites)
-  const covered = isGameCovered(uri, teams, settings, favs)
-  const byMode = isGameCovered(uri, teams, {...settings, games: []}, favs)
+  const {covered, eye} = cover
+  if (!eye) return null
   const Icon = covered ? EyeSlashIcon : EyeIcon
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        covered
-          ? l`Show spoilers for ${game.line}`
-          : l`Cover spoilers for ${game.line}`
+        eye.failed
+          ? l`Your spoiler setting couldn't be loaded`
+          : covered
+            ? l`Show the score of ${game.title}`
+            : l`Cover the score of ${game.title}`
       }
       accessibilityHint={l`Changes spoiler mode for this game only`}
+      disabled={!eye.toggle}
       hitSlop={8}
-      onPress={() =>
-        void save(toggledGame(settings, uri, covered, byMode)).catch(() => {})
-      }
+      onPress={eye.toggle}
       style={[a.p_xs]}>
       <Icon
         size="sm"
         style={[covered ? t.atoms.text : t.atoms.text_contrast_low]}
       />
+    </Pressable>
+  )
+}
+
+/** In a covered score's place. A tap shows this one game, like the eye. */
+function CoveredScore({game, cover}: {game: PanelGame; cover: GameCover}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={l`Show the score of ${game.title}`}
+      accessibilityHint={l`Changes spoiler mode for this game only`}
+      disabled={!cover.eye?.toggle}
+      onPress={cover.eye?.toggle}
+      style={[
+        a.justify_center,
+        a.rounded_xs,
+        a.px_sm,
+        {minHeight: 32},
+        t.atoms.bg_contrast_50,
+      ]}>
+      <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
+        <Trans>Show</Trans>
+      </Text>
     </Pressable>
   )
 }
@@ -240,23 +265,41 @@ function GameRow({
   const {t: l} = useLingui()
   const [expanded, setExpanded] = useState(false)
   const live = isLive(game)
-  const note = noteText(game, others)
-  const status = statusText(game)
+  const cover = useGameCover(game)
+  // Before a start there's nothing to cover
+  const covered = cover.covered && hasStarted(game)
+  const note = covered
+    ? getGameNumberLabel(game, others)
+    : noteText(game, others)
+  const status = covered ? coveredStatusText(game) : statusText(game)
   // Room for "Dec 29, time not set", and for a word that can't be split.
   const wide = !!getUnsetStart(game) || /\S{11,}/.test(status)
   return (
     <View style={[a.gap_xs]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={l`${game.line}. Show the full scorecard`}
+        accessibilityLabel={
+          covered
+            ? l`${game.title}, ${status}. The score is covered`
+            : l`${game.line}. Show the full scorecard`
+        }
         onPress={() => setExpanded(v => !v)}
         style={[a.flex_row, a.align_center, a.gap_sm, {paddingVertical: 2}]}>
         <View style={[a.flex_1, a.gap_2xs]}>
           {/* In tennis the first player listed comes first. */}
-          <SideRow game={game} at={game.sport === 'tennis' ? 'home' : 'away'} />
-          <SideRow game={game} at={game.sport === 'tennis' ? 'away' : 'home'} />
+          <SideRow
+            game={game}
+            at={game.sport === 'tennis' ? 'home' : 'away'}
+            covered={covered}
+          />
+          <SideRow
+            game={game}
+            at={game.sport === 'tennis' ? 'away' : 'home'}
+            covered={covered}
+          />
         </View>
-        <SpoilerEye game={game} />
+        {covered ? <CoveredScore game={game} cover={cover} /> : null}
+        <SpoilerEye game={game} cover={cover} />
         <View style={[{width: wide ? 76 : 64}, a.align_end]}>
           {tag ? (
             <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>{tag}</Text>
@@ -284,7 +327,14 @@ function GameRow({
         live={isOn(game)}
         enabled={game.status !== 'scheduled'}
       />
-      {expanded && <ExpandedGame game={game} />}
+      {expanded &&
+        (covered ? (
+          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+            <Trans>The score is covered. Tap Show to see this game.</Trans>
+          </Text>
+        ) : (
+          <ExpandedGame game={game} />
+        ))}
     </View>
   )
 }
@@ -453,6 +503,7 @@ export function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
     }
   }
 
+  if (!auth) return <SignInForTeams />
   return (
     <View style={[a.gap_xs]}>
       <TextInput
@@ -658,7 +709,9 @@ export function SportsPanel() {
   const {t: l} = useLingui()
   const [adding, setAdding] = useState(false)
   const {currentAccount} = useSession()
-  const favorites = useFavoriteTeams(currentAccount?.did)
+  const mine = useFavoriteTeams(currentAccount?.did)
+  // What a visitor picked earlier can't be loaded without signing in
+  const favorites = currentAccount ? mine : []
   useFavoritesSync()
   const {data, isError, error} = usePanelLive()
   return (
@@ -669,16 +722,18 @@ export function SportsPanel() {
           <SectionTitle>
             <Trans>My teams</Trans>
           </SectionTitle>
-          <Button
-            label={adding ? l`Done adding teams` : l`Add a team`}
-            size="tiny"
-            variant={adding ? 'solid' : 'outline'}
-            color="primary"
-            shape="rectangular"
-            onPress={() => setAdding(v => !v)}>
-            {adding ? null : <ButtonIcon icon={PlusIcon} size="xs" />}
-            <ButtonText>{adding ? l`Done` : l`Add team`}</ButtonText>
-          </Button>
+          {currentAccount ? (
+            <Button
+              label={adding ? l`Done adding teams` : l`Add a team`}
+              size="tiny"
+              variant={adding ? 'solid' : 'outline'}
+              color="primary"
+              shape="rectangular"
+              onPress={() => setAdding(v => !v)}>
+              {adding ? null : <ButtonIcon icon={PlusIcon} size="xs" />}
+              <ButtonText>{adding ? l`Done` : l`Add team`}</ButtonText>
+            </Button>
+          ) : null}
         </View>
         {adding || !favorites.length ? <AddTeam favorites={favorites} /> : null}
         {favorites.map(f => (

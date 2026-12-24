@@ -59,6 +59,10 @@ let beforeAnswer: (collection: string) => Promise<Response | void>
 let beforeWrite: (key: string) => Promise<void>
 let mockDid: string | undefined
 
+const storedTeams = () =>
+  Object.fromEntries(
+    Object.entries(storage).filter(([k]) => k.includes(OLD_KEY)),
+  )
 const takeWrites = () => writes.splice(0)
 const teamReads = () => reads.filter(collection => collection === ITEM).length
 
@@ -263,7 +267,10 @@ beforeAll(() => {
 beforeEach(() => {
   jest.useFakeTimers()
   storage = {}
-  repos = {}
+  repos = {
+    [ANN]: {[`${SPOILERS}/self`]: {mode: 'myTeams', games: []}},
+    [BOB]: {[`${SPOILERS}/self`]: {mode: 'myTeams', games: []}},
+  }
   writes = []
   reads = []
   beforeAnswer = () => Promise.resolve()
@@ -287,7 +294,7 @@ describe('saved teams', () => {
       await settle()
       await page.covered()
       expect(panel.teams()).toEqual([BENGALS])
-      expect(storage).toEqual({})
+      expect(storedTeams()).toEqual({})
     }
   })
 
@@ -296,7 +303,7 @@ describe('saved teams', () => {
     const panel = openPage(ANN).openPanel()
     await settle()
     expect(panel.teams()).toEqual([BENGALS])
-    expect(storage).toEqual({[OLD_KEY]: [BENGALS]})
+    expect(storedTeams()).toEqual({[OLD_KEY]: [BENGALS]})
   })
 
   it("keeps somebody else's teams out of an account without a list", async () => {
@@ -307,7 +314,7 @@ describe('saved teams', () => {
     await settle()
     await page.covered()
     expect(panel.teams()).toEqual([BENGALS])
-    expect(storage).toEqual({[OLD_KEY]: [LAKERS]})
+    expect(storedTeams()).toEqual({[OLD_KEY]: [LAKERS]})
   })
 
   it("keeps somebody else's teams out of an account with a list", async () => {
@@ -318,7 +325,7 @@ describe('saved teams', () => {
     await settle()
     await act(() => page.covered())
     expect(panel.teams()).toEqual([team('nfl', 'PHI')])
-    expect(storage).toEqual({
+    expect(storedTeams()).toEqual({
       [OLD_KEY]: [LAKERS, BENGALS],
       [`${OLD_KEY}.${ANN}`]: [team('nfl', 'PHI')],
     })
@@ -483,7 +490,8 @@ describe('saved teams', () => {
     panel.click('add', EAGLES)
     await settle()
     expect(panel.teams()).toEqual([BENGALS])
-    expect(repos).toEqual({})
+    expect(records(ANN, ITEM)).toEqual([])
+    expect(records(ANN, LIST)).toEqual([])
 
     // No example comes back as somebody's pick
     const again = openPage(ANN).openPanel()
@@ -586,13 +594,15 @@ describe('saved teams', () => {
     expect(panel.teams()).toEqual([LAKERS])
     await panel.add(EAGLES)
     await panel.remove(LAKERS)
-    expect(storage).toEqual({[OLD_KEY]: [EAGLES]})
+    expect(storedTeams()).toEqual({[OLD_KEY]: [EAGLES]})
 
     panel.switchTo(ANN)
     await settle()
     expect(panel.teams()).toEqual([BENGALS])
   })
 })
+
+const ALL = ['nfl-CIN', 'nfl-PHI', 'nba-LAL', 'cfb-M-OH']
 
 describe('covers for my teams', () => {
   it.each([
@@ -642,12 +652,12 @@ describe('covers for my teams', () => {
     ['refuses', () => Promise.resolve(json({error: 'Forbidden'}, 403))],
     ["can't be reached", () => Promise.reject(new TypeError('offline'))],
   ])(
-    "let posts through when the account's server %s, and ask again next time",
+    "are for every game when the account's server %s, and ask again next time",
     async (_, failure) => {
       saveTeams(ANN, [EAGLES])
       const page = openPage(ANN)
       beforeAnswer = failure
-      expect(await page.covered()).toEqual(['nfl-CIN'])
+      expect(await page.covered()).toEqual(ALL)
       beforeAnswer = () => Promise.resolve()
       expect(await page.covered()).toEqual(['nfl-PHI'])
       await page.covered()
@@ -665,7 +675,7 @@ describe('covers for my teams', () => {
         collection === stuck && !n++ ? new Promise(() => {}) : Promise.resolve()
       const both = Promise.all([page.covered(), page.covered()])
       await jest.advanceTimersByTimeAsync(5_000)
-      const teams = stuck === ITEM ? ['nfl-CIN'] : ['nfl-PHI']
+      const teams = stuck === ITEM ? ['nfl-CIN'] : ALL
       expect(await both).toEqual([teams, teams])
       expect(await page.covered()).toEqual(['nfl-PHI'])
     },

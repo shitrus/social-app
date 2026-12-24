@@ -1,5 +1,10 @@
 import {type PanelGame} from '../api'
-import {noteText, statusText} from '../panelText'
+import {
+  coveredStatusText,
+  gameFromList,
+  noteText,
+  statusText,
+} from '../panelText'
 
 const START = '2026-12-24T07:28:00.000Z'
 /** A game in the panel's list, as the score bot writes it. */
@@ -27,6 +32,43 @@ const row = (g: PanelGame, others: PanelGame[] = []) => [
   statusText(g),
   noteText(g, others),
 ]
+
+describe('a covered row', () => {
+  it.each([
+    ['Final', game('final', {period: '3OT'})],
+    [
+      'Final',
+      game('final', {
+        sport: 'tennis',
+        result: {outcome: 'home', method: 'walkover'},
+      }),
+    ],
+    ['Live', game('live', {period: 'OT', clock: '1:02'})],
+    ['Half', game('halftime')],
+    ['Break', game('interval', {period: 'End Set 4'})],
+    ['Suspended', game('suspended', {period: 'OT'})],
+  ])('says %s and nothing that tells the score', (text, g) => {
+    expect(coveredStatusText(g)).toBe(text)
+  })
+})
+
+it("makes a scorecard's game from the list's", () => {
+  const listed = game('final', {
+    leagueLabel: '\u{1F3D2} NHL',
+    period: 'SO',
+    statusReason: 'Rain',
+  })
+  expect(gameFromList(listed)).toMatchObject({
+    sport: 'hockey',
+    league: 'NHL',
+    status: 'final',
+    startsAt: START,
+    period: {label: 'SO'},
+    statusReason: 'Rain',
+    away: listed.away,
+    home: listed.home,
+  })
+})
 
 describe('panel rows', () => {
   it('say which intermission it is', () => {

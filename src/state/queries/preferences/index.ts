@@ -44,6 +44,7 @@ import {applyLabelersToClient, saveLabelers} from '#/state/session/moderation'
 import {useAgeAssurance} from '#/ageAssurance'
 import {makeAgeRestrictedModerationPrefs} from '#/ageAssurance/util'
 import {useAnalytics} from '#/analytics'
+import {noteSpoilerLabelChoice} from '#/features/sports/spoilerLabels'
 import {app} from '#/lexicons'
 
 export * from '#/state/queries/preferences/const'
@@ -93,6 +94,7 @@ export function usePreferencesQuery() {
          */
         applyLabelersToClient(appviewClient, labelerDids)
         applyLabelersToClient(chatClient, labelerDids)
+        noteSpoilerLabelChoice(client.did, res.moderationPrefs.labelers)
 
         /*
          * `BskyPreferences` is now the sdk's own type, so the assembled

@@ -1,7 +1,17 @@
 import {type Agent} from '@atproto/lex'
 
-import {favoriteKeys, isGameCovered, loadSpoilerSettings} from './spoilerRules'
-import {getFavoriteTeams, getSpoilerSettings} from './state'
+import {
+  activeMode,
+  favoriteKeys,
+  isGameCovered,
+  loadSpoilerRules,
+} from './spoilerRules'
+import {
+  getFavoriteTeams,
+  getSpoilerSettings,
+  getSpoilersHidden,
+  setSpoilersHidden,
+} from './state'
 
 /**
  * Score spoiler labels straight from our labeler (@nospoilers.professorbutts.com since 2026-12-16; it replaced
@@ -16,6 +26,8 @@ import {getFavoriteTeams, getSpoilerSettings} from './state'
  * what happens to a labeled post. Any failure leaves the response untouched.
  */
 export const SPOILER_LABELER_DID = 'did:plc:fmnlag6dlehqu4734z3npiuv'
+/** The label for any league, which the app's mode goes by. There is one for each league too. */
+export const ANY_LEAGUE = 'score-spoiler'
 const SPOILER_LABELER_URL = 'https://spoilers.professorbutts.com'
 const READS =
   /\/xrpc\/app\.bsky\.((feed|unspecced)\.[A-Za-z0-9]+|bookmark\.getBookmarks|notification\.getGroupedNotifications)(\?|$)/
@@ -156,10 +168,9 @@ async function fetchLabels(uris: string[]): Promise<SpoilerLabel[]> {
   return out
 }
 
-const ours = (x: unknown) =>
-  !!x &&
-  typeof x === 'object' &&
-  (x as {src?: unknown}).src === SPOILER_LABELER_DID
+/** The label the mode may take away. Those for one league are off unless somebody chose them, so they stay. */
+const byMode = (x: unknown) =>
+  isObj(x) && x.src === SPOILER_LABELER_DID && x.val === ANY_LEAGUE
 
 const postGames = new Map<
   string,
@@ -201,22 +212,19 @@ async function fetchPostGames(uris: string[]) {
 }
 
 /**
- * Applies spoiler mode: takes our labeler's labels back off posts whose games aren't covered (not one of
- * your teams in "my teams" mode, a game you chose to show, or mode off). Returns whether anything changed.
+ * Applies spoiler mode: takes the label for any league back off posts whose games aren't covered (not one of
+ * your teams in "my teams" mode, or a game you chose to show). Returns whether anything changed.
  */
 async function scopeLabels(views: PostLike[], did: string | undefined) {
   const labeled = views.filter(
-    v => Array.isArray(v.labels) && v.labels.some(ours),
+    v => Array.isArray(v.labels) && v.labels.some(byMode),
   )
-  if (!labeled.length) return false
-  const settings = getSpoilerSettings()
+  if (!labeled.length || getSpoilersHidden(did)) return false
+  const saved = getSpoilerSettings(did)
+  const settings = {...saved, mode: activeMode(saved.mode)}
   if (settings.mode === 'all' && !settings.games.length) return false
   const strip = (v: PostLike) => {
-    v.labels = (v.labels ?? []).filter(x => !ours(x))
-  }
-  if (settings.mode === 'off' && !settings.games.some(g => g.cover)) {
-    labeled.forEach(strip)
-    return true
+    v.labels = (v.labels ?? []).filter(x => !byMode(x))
   }
   const gamesOf = await fetchPostGames([...new Set(labeled.map(v => v.uri))])
   const favs = favoriteKeys(getFavoriteTeams(did))
@@ -232,6 +240,15 @@ async function scopeLabels(views: PostLike[], did: string | undefined) {
     }
   }
   return changed
+}
+
+/** Remembers whether somebody chose to hide everything with the label for any league. The mode never sets that. */
+export function noteSpoilerLabelChoice(
+  did: string,
+  labelers: {did: string; labels: Record<string, string>}[],
+) {
+  const labeler = labelers.find(x => x.did === SPOILER_LABELER_DID)
+  setSpoilersHidden(did, labeler?.labels[ANY_LEAGUE] === 'hide')
 }
 
 /** Wraps an appview agent so feed and thread responses carry our spoiler labels. */
@@ -257,9 +274,7 @@ export function withSpoilerLabels(agent: Agent): Agent {
         const views = collectPostViews(json)
         if (!views.length) return res
         const did = agent.did
-        await loadSpoilerSettings(did, p =>
-          agent.fetchHandler(p, {method: 'GET'}),
-        )
+        await loadSpoilerRules(did, p => agent.fetchHandler(p, {method: 'GET'}))
         const uris = [...new Set(views.map(v => v.uri))].slice(0, MAX_URIS)
         const labels = await fetchLabels(uris)
         let dirty = labels.length ? mergeLabels(views, labels) > 0 : false

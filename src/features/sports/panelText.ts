@@ -16,6 +16,7 @@ import {
   hasStarted,
   isNewStatus,
 } from '#/components/Post/Embed/Scoreboard/gameState'
+import {type Game} from '#/components/Post/Embed/Scoreboard/types'
 import {type PanelGame} from './api'
 
 function startText(iso: string) {
@@ -41,6 +42,14 @@ export function statusText(g: PanelGame) {
   if (g.status === 'scheduled') return unset ?? startText(g.startsAt)
   if (isNewStatus(g.status)) return getStatusWord(g)
   return g.status[0].toUpperCase() + g.status.slice(1)
+}
+
+/** The same for a covered game: nothing in it tells the score, like overtime, a set or a walkover would. */
+export function coveredStatusText(g: PanelGame) {
+  if (g.status === 'final') return 'Final'
+  if (g.status === 'live') return 'Live'
+  if (g.status === 'interval') return 'Break'
+  return statusText(g)
 }
 
 /**
@@ -73,4 +82,25 @@ export function noteText(g: PanelGame, others: PanelGame[]) {
   ]
     .filter(Boolean)
     .join(' \u00b7 ')
+}
+
+/** What the panel's list knows about a game, as a record for the scorecard. */
+export function gameFromList(g: PanelGame): Game {
+  return {
+    sport: g.sport ?? '',
+    league: g.leagueLabel.replace(/^[^\p{L}\p{N}]+/u, ''),
+    startsAt: g.startsAt,
+    status: g.status,
+    home: g.home,
+    away: g.away,
+    // The list has only the period's name; a number says that there is one
+    period: g.period ? {number: 1, label: g.period} : undefined,
+    clock: g.clock,
+    startTimeTbd: g.startTimeTbd,
+    startDay: g.startDay,
+    gameNumber: g.gameNumber,
+    statusReason: g.statusReason,
+    result: g.result,
+    updatedAt: '',
+  }
 }
