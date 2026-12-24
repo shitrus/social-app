@@ -288,7 +288,9 @@ function GameRow({
   const [expanded, setExpanded] = useState(false)
   const live = isLive(game)
   const note = noteText(game, others)
-  const wide = !!getUnsetStart(game) || isNewStatus(game.status)
+  const status = statusText(game)
+  // Room for "Dec 29, time not set", and for a word that can't be split.
+  const wide = !!getUnsetStart(game) || /\S{11,}/.test(status)
   return (
     <View style={[a.gap_xs]}>
       <Pressable
@@ -317,7 +319,7 @@ function GameRow({
                   ? a.font_semi_bold
                   : t.atoms.text_contrast_medium,
             ]}>
-            {statusText(game)}
+            {status}
           </Text>
         </View>
       </Pressable>

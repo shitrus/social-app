@@ -37,6 +37,8 @@ export type LiveEntry = {
   clock?: string
   situation?: Situation
   lastPlay?: string
+  /** Why it stands still, e.g. 'Rain'. */
+  statusReason?: string
   /** When the bot saw this state. */
   updatedAt: string
   /** updatedAt of the last game record the bot wrote. */
@@ -139,6 +141,8 @@ export function mergeLive(
       typeof entry.lastPlay === 'string' && entry.lastPlay
         ? entry.lastPlay
         : undefined,
+    statusReason:
+      typeof entry.statusReason === 'string' ? entry.statusReason : undefined,
     updatedAt: entry.updatedAt,
   }
 }

@@ -132,8 +132,7 @@ export function ScoreboardEmbed({
     body = (
       <>
         <Header game={view} />
-        <TeamRow game={view} side="away" repo={repo} />
-        <TeamRow game={view} side="home" repo={repo} />
+        <TeamRows game={view} repo={repo} />
         <StatusLine game={view} />
       </>
     )
@@ -196,8 +195,7 @@ export function ScoreboardGameCard({game}: {game: Game}) {
     <View
       style={[a.w_full, a.rounded_lg, a.border, t.atoms.border_contrast_low]}>
       <Header game={view} />
-      <TeamRow game={view} side="away" repo={repo} />
-      <TeamRow game={view} side="home" repo={repo} />
+      <TeamRows game={view} repo={repo} />
       <StatusLine game={view} />
     </View>
   )
@@ -455,6 +453,26 @@ function StatusPill({game}: {game: GameView}) {
         {label}
       </Text>
     </View>
+  )
+}
+
+/** Away over home; in tennis, the first player listed over the second. */
+function TeamRows({
+  game,
+  repo,
+}: {
+  game: GameView
+  repo: {did: string; pds?: string}
+}) {
+  const [top, bottom] =
+    game.sport === 'tennis'
+      ? (['home', 'away'] as const)
+      : (['away', 'home'] as const)
+  return (
+    <>
+      <TeamRow game={game} side={top} repo={repo} />
+      <TeamRow game={game} side={bottom} repo={repo} />
+    </>
   )
 }
 

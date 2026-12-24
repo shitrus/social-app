@@ -123,6 +123,11 @@ describe('mergeLive', () => {
       score: 1,
       scoreDisplay: '6 3',
     })
+    // why it stands still goes with it, and is gone once the game goes on
+    const rain = {...entry, status: 'delayed', statusReason: 'Rain'}
+    expect(mergeLive(game, rain).statusReason).toBe('Rain')
+    const held = {...game, status: 'delayed', statusReason: 'Rain'}
+    expect(mergeLive(held, entry).statusReason).toBeUndefined()
     // an entry without them leaves the record's
     const kept = {...game, home: {...game.home, scoreDisplay: '6'}}
     expect(mergeLive(kept, entry).home.scoreDisplay).toBe('6')

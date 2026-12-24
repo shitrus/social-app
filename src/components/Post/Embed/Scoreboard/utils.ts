@@ -167,6 +167,9 @@ export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
     },
     // The sets of a tennis match are the post's own, not what came later.
     stats: homeScoreDisplay && awayScoreDisplay ? game.stats : undefined,
+    // Why it stands still now says nothing about that moment.
+    statusReason:
+      game.status === snapshot.status ? game.statusReason : undefined,
     period: snapshot.period,
     clock: snapshot.clock,
     situation: snapshot.situation,

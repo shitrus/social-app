@@ -272,6 +272,20 @@ describe('held up', () => {
     expect(alt).not.toContain('Tied')
   })
 
+  it("keeps today's reason off a post made before the stop", () => {
+    const snapshot = {
+      capturedAt: '2026-12-29T18:00:00Z',
+      status: 'live',
+      homeScore: 3,
+      awayScore: 0,
+      period: {number: 1, label: 'Q1'},
+    }
+    expect(getAltText(applySnapshot(delayed, snapshot))).not.toContain('Rain')
+    expect(
+      getAltText(applySnapshot(delayed, {...snapshot, status: 'delayed'})),
+    ).toContain('Delayed, Rain. Steelers 3, Bengals 0.')
+  })
+
   it('says a word it does not know as it is', () => {
     expect(getAltText(view({...delayed, status: 'under-review'}))).toContain(
       'Under review, Rain. Steelers 7, Bengals 0.',
