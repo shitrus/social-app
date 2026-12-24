@@ -13,6 +13,7 @@ import {atoms as a, useTheme, utils, web} from '#/alf'
 import {QuoteEmbed} from '#/components/Post/Embed'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {Text} from '#/components/Typography'
+import {ReplyToContent} from '#/features/sports/ReplyToContent'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {parseEmbed} from '#/types/bsky/post'
@@ -139,7 +140,7 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
             </Text>
           )}
         </View>
-        <View style={[a.flex_row, a.gap_md]}>
+        <ReplyToContent replyTo={replyTo} style={[a.flex_row, a.gap_md]}>
           <View style={[a.flex_1, a.flex_grow]}>
             <Text
               style={[a.text_md, a.leading_snug, t.atoms.text_contrast_high]}
@@ -151,7 +152,7 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
           {images && !replyTo.moderation?.ui('contentMedia').blur && (
             <ComposerReplyToImages images={images} totalNumber={totalNumber} />
           )}
-        </View>
+        </ReplyToContent>
         {showFull && parsedQuoteEmbed && parsedQuoteEmbed.type === 'post' && (
           <QuoteEmbed embed={parsedQuoteEmbed} linkDisabled />
         )}
