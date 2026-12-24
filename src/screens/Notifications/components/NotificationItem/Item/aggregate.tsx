@@ -1,13 +1,17 @@
 import {type StyleProp, type TextStyle} from 'react-native'
+import {moderatePost} from '@bsky/sdk/moderation'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {toNiceDomain} from '#/lib/strings/url-helpers'
+import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {atoms as a, useTheme} from '#/alf'
 import {ArrowRight_Stroke2_Corner0_Rounded as ArrowRightIcon} from '#/components/icons/Arrow'
 import {Link} from '#/components/Link'
+import {ContentHider} from '#/components/moderation/ContentHider'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
+import {getSpoilerCover} from '#/features/sports/spoilerCover'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {getPostThumbnails} from './media'
@@ -22,17 +26,24 @@ import {SecondaryText} from './text'
  * quotes a post, or shares a feed, list or starter pack, shows that instead.
  * Otherwise this says what the post contains, e.g. "Link to nytimes.com".
  */
-export function PostPreview({
-  post,
-  style,
-}: {
+export function PostPreview(props: PostPreviewProps) {
+  const moderationOpts = useModerationOpts()
+  const cover =
+    moderationOpts && getSpoilerCover(moderatePost(props.post, moderationOpts))
+  const preview = <PostPreviewContent {...props} />
+  return cover ? <ContentHider modui={cover}>{preview}</ContentHider> : preview
+}
+
+type PostPreviewProps = {
   post: app.bsky.feed.defs.PostView
   /**
    * Overrides the post text's style, e.g. its colour or size. The textless
    * fallback's colour stays muted regardless.
    */
   style?: StyleProp<TextStyle>
-}) {
+}
+
+function PostPreviewContent({post, style}: PostPreviewProps) {
   const t = useTheme()
   const {t: l} = useLingui()
   const record = bsky.isType(app.bsky.feed.post, post.record)

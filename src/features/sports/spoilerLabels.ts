@@ -17,7 +17,8 @@ import {getFavoriteTeams, getSpoilerSettings} from './state'
  */
 export const SPOILER_LABELER_DID = 'did:plc:fmnlag6dlehqu4734z3npiuv'
 const SPOILER_LABELER_URL = 'https://spoilers.professorbutts.com'
-const READS = /\/xrpc\/app\.bsky\.(feed|unspecced)\.[A-Za-z0-9]+(\?|$)/
+const READS =
+  /\/xrpc\/app\.bsky\.((feed|unspecced)\.[A-Za-z0-9]+|bookmark\.getBookmarks|notification\.getGroupedNotifications)(\?|$)/
 const MAX_URIS = 150
 const CHUNK = 25
 const TIMEOUT_MS = 1500

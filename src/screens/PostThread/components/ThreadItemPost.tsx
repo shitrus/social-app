@@ -51,6 +51,7 @@ import * as Skele from '#/components/Skeleton'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Text} from '#/components/Typography'
 import {useActorStatus} from '#/features/liveNow'
+import {getSpoilerCover} from '#/features/sports/spoilerCover'
 import {type app} from '#/lexicons'
 
 export type ThreadItemPostProps = {
@@ -259,6 +260,11 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
     setLimitLines(false)
   }, [setLimitLines])
 
+  // Sports fork: "Show more replies" shows them, but not the scores in them
+  const spoilerCover = overrides?.moderation
+    ? getSpoilerCover(moderation)
+    : undefined
+
   const {isActive: live} = useActorStatus(post.author)
 
   return (
@@ -267,8 +273,8 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
         <PostHider
           testID={`postThreadItem-by-${post.author.handle}`}
           href={postHref}
-          disabled={overrides?.moderation === true}
-          modui={moderation.ui('contentList')}
+          disabled={overrides?.moderation === true && !spoilerCover}
+          modui={spoilerCover ?? moderation.ui('contentList')}
           hiderStyle={[a.pl_0, a.pr_2xs, a.bg_transparent]}
           iconSize={LINEAR_AVI_WIDTH}
           iconStyles={[a.mr_xs]}

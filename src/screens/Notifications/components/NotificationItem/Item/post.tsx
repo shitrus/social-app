@@ -32,6 +32,7 @@ import {ProfileBadges} from '#/components/ProfileBadges'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
+import {contentViewWithSpoilerCover} from '#/features/sports/spoilerCover'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {Strong, useDisplayName} from './text'
@@ -292,6 +293,7 @@ export function PostBody({post}: {post: PostView}) {
   const moderation = moderationOpts
     ? moderatePost(post, moderationOpts)
     : undefined
+  const modui = moderation && contentViewWithSpoilerCover(moderation)
   const hasEmbed = post.embed ? rendersEmbed(post.embed) : false
 
   const onPressShowMore = (event: GestureResponderEvent) => {
@@ -303,12 +305,10 @@ export function PostBody({post}: {post: PostView}) {
 
   return (
     <ContentHider
-      modui={moderation?.ui('contentView')}
+      modui={modui}
       style={[a.gap_sm]}
       childContainerStyle={[a.gap_sm]}>
-      {moderation && (
-        <PostAlerts post={post} modui={moderation.ui('contentView')} />
-      )}
+      {modui && <PostAlerts post={post} modui={modui} />}
       {richText && (
         // Keeps "Show more" right under the text, without the hider's gap
         <View>

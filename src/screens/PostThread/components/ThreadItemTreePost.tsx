@@ -47,6 +47,7 @@ import {RichText} from '#/components/RichText'
 import * as Skele from '#/components/Skeleton'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Text} from '#/components/Typography'
+import {getSpoilerCover} from '#/features/sports/spoilerCover'
 import {type app} from '#/lexicons'
 
 /**
@@ -326,14 +327,19 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
     setLimitLines(false)
   }, [setLimitLines])
 
+  // Sports fork: "Show more replies" shows them, but not the scores in them
+  const spoilerCover = overrides?.moderation
+    ? getSpoilerCover(moderation)
+    : undefined
+
   return (
     <ThreadItemTreePostOuterWrapper item={item}>
       <SubtleHoverWrapper>
         <PostHider
           testID={`postThreadItem-by-${post.author.handle}`}
           href={postHref}
-          disabled={overrides?.moderation === true}
-          modui={moderation.ui('contentList')}
+          disabled={overrides?.moderation === true && !spoilerCover}
+          modui={spoilerCover ?? moderation.ui('contentList')}
           iconSize={42}
           iconStyles={{marginLeft: 2, marginRight: 2}}
           profile={post.author}
