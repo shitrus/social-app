@@ -68,12 +68,18 @@ export type ScorecardGame = {
   rkey: string
   status: string
   startsAt?: string
+  /** The day at the venue, YYYY-MM-DD. */
+  startDay?: string
+  /** 2 for the second game of a doubleheader: both have the same title. */
+  gameNumber?: number
   away?: {
     name?: string
     abbreviation?: string
     score?: number
     rank?: number
     logoUrl?: string
+    /** Set while this side isn't known: nobody to follow or rank. */
+    placeholder?: string
   }
   home?: {
     name?: string
@@ -81,6 +87,8 @@ export type ScorecardGame = {
     score?: number
     rank?: number
     logoUrl?: string
+    /** Set while this side isn't known: nobody to follow or rank. */
+    placeholder?: string
   }
   /** Drivers or players the card points out (leaderboards and standings). */
   highlight?: string[]

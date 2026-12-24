@@ -6,6 +6,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {SCORE_BOT_DID} from '#/lib/scorecard'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
+import {getUnsetStart} from './gameState'
 import {
   getLeaderboardRefreshInterval,
   isLeaderboard,
@@ -147,6 +148,9 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
       did === SCORE_BOT_DID &&
       uri?.collection === GAME_COLLECTION &&
       !!game &&
+      // Not for a suspended game or one without a time: nothing comes in.
+      game.status !== 'suspended' &&
+      !getUnsetStart(game) &&
       getRefreshInterval(game) !== false,
     staleTime: 10_000,
     refetchInterval: q => getLiveRefreshInterval(q.state.data),

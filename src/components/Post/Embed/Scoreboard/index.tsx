@@ -13,11 +13,27 @@ import {TeamLogo} from '#/features/sports/TeamLogo'
 import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
 import {
+  getDayPlayed,
+  getDecision,
+  getEarlyEnd,
+  getNoResult,
+  getPlaceholder,
+  getStatusReason,
+  getStatusWord,
+  getUnsetStart,
+  getUnsetStartText,
+  getWinner,
+  hasMissedStart,
+  hasStarted,
+  isNewStatus,
+} from './gameState'
+import {
   applyLeaderboardSnapshot,
   getLeaderboardAltText,
   hasLeaderboardChanged,
 } from './leaderboard'
 import {LeaderboardBody} from './LeaderboardBody'
+import {SetScores} from './SetScores'
 import {
   type Attachment,
   type Competitor,
@@ -31,19 +47,20 @@ import {
 } from './useScoreRecordQuery'
 import {
   applySnapshot,
-  formatGameDate,
+  formatDay,
   formatKickoff,
   getAltText,
+  getHeading,
   getLastPlay,
   getLogoUri,
   getPeriodLabel,
   getPossessionEmoji,
-  getRoundLabel,
   getSituationLabel,
   getTeamColor,
   hasChangedSinceSnapshot,
   isInProgress,
   isRedZone,
+  showsScore,
   teamName,
 } from './utils'
 
@@ -119,8 +136,7 @@ export function ScoreboardEmbed({
     body = (
       <>
         <Header game={view} />
-        <TeamRow game={view} side="away" repo={repo} />
-        <TeamRow game={view} side="home" repo={repo} />
+        <TeamRows game={view} repo={repo} />
         <StatusLine game={view} />
       </>
     )
@@ -161,7 +177,7 @@ export function ScoreboardEmbed({
       <View style={[a.px_xs]}>
         <WatchersRow
           uri={attachment.game}
-          live={status === 'live' || status === 'halftime'}
+          live={isInProgress(status)}
           enabled={status !== 'scheduled'}
         />
       </View>
@@ -183,8 +199,7 @@ export function ScoreboardGameCard({game}: {game: Game}) {
     <View
       style={[a.w_full, a.rounded_lg, a.border, t.atoms.border_contrast_low]}>
       <Header game={view} />
-      <TeamRow game={view} side="away" repo={repo} />
-      <TeamRow game={view} side="home" repo={repo} />
+      <TeamRows game={view} repo={repo} />
       <StatusLine game={view} />
     </View>
   )
@@ -312,7 +327,6 @@ function CardFrame({
 
 function Header({game}: {game: GameView}) {
   const t = useTheme()
-  const round = getRoundLabel(game)
   // college: the conference logo when both teams are in the same conference, no league logo otherwise
   const college = isCollegeLeague(game.league)
   const {data: homeConf} = useTeamConferenceQuery(
@@ -340,7 +354,7 @@ function Header({game}: {game: GameView}) {
           a.font_semi_bold,
           t.atoms.text_contrast_medium,
         ]}>
-        {[game.league, round].filter(Boolean).join(' · ')}
+        {getHeading(game)}
       </Text>
       {isRedZone(game) && <RedZonePill />}
       <StatusPill game={game} />
@@ -369,6 +383,8 @@ function StatusPill({game}: {game: GameView}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const live = isInProgress(game.status)
+  // Held up and expected back the same day: the colors of a caution flag.
+  const held = game.status === 'delayed' && !game.isSnapshot
   let label: string
   switch (game.status) {
     case 'live':
@@ -378,7 +394,11 @@ function StatusPill({game}: {game: GameView}) {
       label = l`HALFTIME`
       break
     case 'final':
-      label = /OT/i.test(game.period?.label || '') ? l`FINAL/OT` : l`FINAL`
+      label =
+        getEarlyEnd(game) === 'walkover'
+          ? l`WALKOVER`
+          : (getNoResult(game)?.toUpperCase() ??
+            (/OT/i.test(game.period?.label || '') ? l`FINAL/OT` : l`FINAL`))
       break
     case 'postponed':
       label = l`POSTPONED`
@@ -386,8 +406,19 @@ function StatusPill({game}: {game: GameView}) {
     case 'canceled':
       label = l`CANCELED`
       break
+    case 'delayed':
+      label = l`DELAYED`
+      break
+    case 'suspended':
+      label = l`SUSPENDED`
+      break
     default:
-      label = formatKickoff(game.startsAt) ?? l`SCHEDULED`
+      // interval and words we don't know: by their own name
+      label = isNewStatus(game.status)
+        ? getStatusWord(game).toUpperCase()
+        : (getUnsetStartText(game) ??
+          formatKickoff(game.startsAt) ??
+          l`SCHEDULED`)
   }
   return (
     <View
@@ -400,7 +431,9 @@ function StatusPill({game}: {game: GameView}) {
         {paddingVertical: 2},
         live && !game.isSnapshot
           ? {backgroundColor: t.palette.negative_500}
-          : t.atoms.bg_contrast_50,
+          : held
+            ? {backgroundColor: '#facc15'}
+            : t.atoms.bg_contrast_50,
       ]}>
       {live && !game.isSnapshot && (
         <View
@@ -414,11 +447,35 @@ function StatusPill({game}: {game: GameView}) {
         style={[
           a.text_2xs,
           a.font_bold,
-          live && !game.isSnapshot ? {color: '#ffffff'} : t.atoms.text,
+          live && !game.isSnapshot
+            ? {color: '#ffffff'}
+            : held
+              ? {color: '#111827'}
+              : t.atoms.text,
         ]}>
         {label}
       </Text>
     </View>
+  )
+}
+
+/** Away over home; in tennis, the first player listed over the second. */
+function TeamRows({
+  game,
+  repo,
+}: {
+  game: GameView
+  repo: {did: string; pds?: string}
+}) {
+  const [top, bottom] =
+    game.sport === 'tennis'
+      ? (['home', 'away'] as const)
+      : (['away', 'home'] as const)
+  return (
+    <>
+      <TeamRow game={game} side={top} repo={repo} />
+      <TeamRow game={game} side={bottom} repo={repo} />
+    </>
   )
 }
 
@@ -434,14 +491,18 @@ function TeamRow({
   const t = useTheme()
   const {t: l} = useLingui()
   const team: Competitor = game[side]
-  const other: Competitor = game[side === 'home' ? 'away' : 'home']
   const logo = getLogoUri(team, repo)
   const color = getTeamColor(team) ?? t.palette.contrast_300
   const ball = getPossessionEmoji(game.sport)
   const hasBall =
     isInProgress(game.status) && game.situation?.possession === side
-  const lost = game.status === 'final' && team.score < other.score
-  const showScore = game.status !== 'scheduled'
+  const winner = getWinner(game)
+  const lost = !!winner && winner !== side
+  const showScore = showsScore(game)
+  // A side that isn't known yet says what will fill it.
+  const waiting = getPlaceholder(team)
+  // Players: no logo, and the name (two for a pair) gets the room.
+  const tennis = game.sport === 'tennis'
 
   return (
     <View
@@ -451,7 +512,13 @@ function TeamRow({
       <View
         style={[a.rounded_full, {width: 4, height: 32, backgroundColor: color}]}
       />
-      <TeamLogo uri={logo} size={32} alt={l`${teamName(team)} logo`} />
+      {tennis ? null : (
+        <TeamLogo
+          uri={waiting ? undefined : logo}
+          size={32}
+          alt={l`${teamName(team)} logo`}
+        />
+      )}
       <View style={[a.flex_1, a.flex_row, a.align_baseline, a.gap_xs]}>
         {team.rank ? (
           <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
@@ -460,12 +527,12 @@ function TeamRow({
         ) : null}
         <Text
           emoji
-          numberOfLines={1}
+          numberOfLines={tennis || waiting ? 2 : 1}
           style={[
             a.flex_shrink,
-            a.text_md,
-            a.font_semi_bold,
-            lost && t.atoms.text_contrast_medium,
+            tennis || waiting ? [a.text_sm, a.leading_tight] : a.text_md,
+            waiting ? a.italic : a.font_semi_bold,
+            (lost || waiting) && t.atoms.text_contrast_medium,
           ]}>
           {teamName(team)}
         </Text>
@@ -476,6 +543,7 @@ function TeamRow({
         ) : null}
         {hasBall && ball && <Text style={[a.text_xs]}>{ball}</Text>}
       </View>
+      {tennis && showScore && <SetScores game={game} side={side} />}
       {showScore && (
         <Text
           style={[
@@ -495,14 +563,56 @@ function StatusLine({game}: {game: GameView}) {
   const t = useTheme()
   const {t: l} = useLingui()
   let parts: (string | undefined)[]
+  const reason = getStatusReason(game)
   if (game.status === 'live') {
-    parts = [getPeriodLabel(game.period), game.clock, getSituationLabel(game)]
+    parts = [
+      reason,
+      getPeriodLabel(game.period),
+      game.clock,
+      getSituationLabel(game),
+    ]
   } else if (game.status === 'halftime') {
     parts = [l`Halftime`]
   } else if (game.status === 'final') {
-    parts = [formatGameDate(game.startsAt), game.venue]
+    const loser = getWinner(game) === 'home' ? game.away : game.home
+    const early = getEarlyEnd(game)
+    // First what the score doesn't say: who won a shootout, why it ended.
+    parts = [
+      early === 'retired'
+        ? l`${teamName(loser)} retired`
+        : early === 'default'
+          ? l`${teamName(loser)} defaulted`
+          : getDecision(game),
+      getNoResult(game) && reason,
+      formatDay(getDayPlayed(game)),
+      game.venue,
+    ]
+  } else if (isNewStatus(game.status)) {
+    const start = hasMissedStart(game) && formatKickoff(game.startsAt)
+    const period = getPeriodLabel(game.period)
+    // Why it stands still and where it stopped, or when it was to start.
+    parts = hasStarted(game)
+      ? [
+          reason === period ? undefined : reason,
+          period,
+          game.clock,
+          game.status === 'suspended'
+            ? l`To be finished another day`
+            : undefined,
+        ]
+      : [
+          reason,
+          start ? l`Was set for ${start}` : getUnsetStartText(game),
+          game.venue,
+        ]
   } else {
-    parts = [game.venue]
+    parts = [
+      game.status === 'postponed' && getUnsetStart(game)
+        ? getUnsetStartText(game)
+        : undefined,
+      reason,
+      game.venue,
+    ]
   }
   /*
    * Always drawn, with a blank line when there's nothing to say, so the card

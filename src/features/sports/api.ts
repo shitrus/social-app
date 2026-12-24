@@ -9,6 +9,7 @@ import {useQuery} from '@tanstack/react-query'
 
 import {type ScorecardAuth, scorecardCall} from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
+import {type GameResult} from '#/components/Post/Embed/Scoreboard/gameState'
 import {type Game} from '#/components/Post/Embed/Scoreboard/types'
 
 export type PanelSide = {
@@ -19,6 +20,11 @@ export type PanelSide = {
   record?: string
   color?: string
   logoUrl?: string
+  /** What will fill this side, while it isn't known: 'Winner of Orange Bowl'. */
+  placeholder?: string
+  /** Tennis: the games of each set, '6 7 6'. */
+  scoreDisplay?: string
+  winner?: boolean
 }
 export type PanelGame = {
   kind: 'game'
@@ -34,6 +40,13 @@ export type PanelGame = {
   title: string
   away: PanelSide
   home: PanelSide
+  /* As on the game record, when there is something to say. */
+  sport?: string
+  startTimeTbd?: boolean
+  startDay?: string
+  gameNumber?: number
+  statusReason?: string
+  result?: GameResult
 }
 export type PanelBoard = {
   kind: 'leaderboard'

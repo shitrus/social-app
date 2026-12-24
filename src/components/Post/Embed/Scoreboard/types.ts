@@ -7,6 +7,8 @@
  * com.professorbutts.sports.scoreboard (formerly .attachment)
  */
 
+import {type GameResult} from './gameState'
+
 export const GAME_COLLECTION = 'com.professorbutts.sports.game'
 export const LEADERBOARD_COLLECTION = 'com.professorbutts.sports.leaderboard'
 export const STANDINGS_COLLECTION = 'com.professorbutts.sports.standings'
@@ -22,6 +24,10 @@ export type GameStatus =
   | 'final'
   | 'postponed'
   | 'canceled'
+  /** Held up, back the same day; stopped until another day; a planned stop. */
+  | 'delayed'
+  | 'suspended'
+  | 'interval'
   | (string & {})
 
 export type Period = {
@@ -79,6 +85,14 @@ export type SoccerSituation = {
   awayRedCards?: number
 }
 
+/** Points are as called: '0', '15', '30', '40', 'AD', or the count in a tiebreak. */
+export type TennisSituation = {
+  server?: 'home' | 'away' | (string & {})
+  homePoints?: string
+  awayPoints?: string
+  tiebreak?: boolean
+}
+
 /**
  * A union member of com.professorbutts.sports.defs#situation. Older records
  * have no `$type` and mix football and baseball fields, so every field is
@@ -89,7 +103,8 @@ export type Situation = {$type?: string} & FootballSituation &
   Omit<BasketballSituation, 'possession'> &
   HockeySituation &
   SoccerSituation &
-  RugbySituation
+  RugbySituation &
+  TennisSituation
 
 export type BlobRef = {
   ref?: {$link?: string}
@@ -109,6 +124,11 @@ export type Competitor = {
   profile?: string
   /** com.professorbutts.sports.team record */
   teamRef?: string
+  /** What will fill this side, while it isn't known: 'Winner of Orange Bowl'. */
+  placeholder?: string
+  /** The score as the sport writes it; in tennis the games of each set, '6 7 6'. */
+  scoreDisplay?: string
+  winner?: boolean
 }
 
 export type Game = {
@@ -128,6 +148,20 @@ export type Game = {
   conference?: string
   /** ESPN's last play, one line, while live. */
   lastPlay?: string
+  /** Event name, e.g. 'Wimbledon 2026'. */
+  title?: string
+  /** True while the start time isn't set: startsAt is then a placeholder. */
+  startTimeTbd?: boolean
+  /** Day at the venue, YYYY-MM-DD. Left out when it isn't known. */
+  startDay?: string
+  /** 2 for the second game of a doubleheader. */
+  gameNumber?: number
+  /** Why it was postponed, delayed or suspended, e.g. 'Rain'. */
+  statusReason?: string
+  /** Who won and how, on finished games. */
+  result?: GameResult
+  /** Stats blocks (a union). Read here: the line score of a tennis match. */
+  stats?: unknown
 }
 
 export type Snapshot = {
@@ -139,6 +173,9 @@ export type Snapshot = {
   clock?: string
   situation?: Situation
   lastPlay?: string
+  /** competitor.scoreDisplay at that moment. */
+  homeScoreDisplay?: string
+  awayScoreDisplay?: string
 }
 
 /** Post field pointing at a two-sided game. */
