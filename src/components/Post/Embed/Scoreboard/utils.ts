@@ -258,11 +258,18 @@ export function getRoundLabel(game: Game) {
     : round
 }
 
+/** A tennis match is known by its tournament: "Wimbledon 2026". */
+function getTournament(game: Game) {
+  return game.sport === 'tennis' && typeof game.title === 'string'
+    ? game.title
+    : undefined
+}
+
 /** The card's top line: "NFL", "MLB · Game 2", "ATP · Wimbledon 2026 · Final". */
 export function getHeading(game: Game) {
   return [
     game.league,
-    game.sport === 'tennis' && typeof game.title === 'string' && game.title,
+    getTournament(game),
     getRoundLabel(game),
     getGameNumberLabel(game),
   ]
@@ -441,7 +448,7 @@ export function getAltText(game: GameView) {
   const tennis = game.sport === 'tennis'
   const head = [
     game.league,
-    tennis ? game.title : game.season,
+    tennis ? getTournament(game) : game.season,
     round,
     getGameNumberLabel(game),
   ]
