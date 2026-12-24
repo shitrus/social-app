@@ -50,6 +50,19 @@ func TestRenderBase_NoindexMeta(t *testing.T) {
     }
 }
 
+func TestRenderSports_Title(t *testing.T) {
+	html := renderTemplate(t, "sports.html", pongo2.Context{"noindex": true})
+	for _, want := range []string{
+		"<title>Sports — Bluesky</title>",
+		`<meta property="og:title" content="Sports — Bluesky" />`,
+		`<meta name="robots" content="noindex">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("expected %s; got:\n%s", want, html)
+		}
+	}
+}
+
 func TestRenderPost_EmitsJSONLD(t *testing.T) {
 	pv := makePostView("alice.bsky.social", "did:plc:alice", "abc123", "hello")
 	ld, err := buildPostJSONLD(pv, nil, "https://bsky.app/profile/alice.bsky.social/post/abc123", "", hideEmbedLabels, hideReplyLabels)
