@@ -11,6 +11,7 @@ import {
   getUnsetStart,
   getUnsetStartText,
   getWinner,
+  hasMissedStart,
   hasStarted,
   isNewStatus,
 } from './gameState'
@@ -271,8 +272,23 @@ describe('held up', () => {
 
   it('gives no score for a delay before the start', () => {
     const alt = getAltText(view(game('delayed', {statusReason: 'Lightning'})))
-    expect(alt).toContain('Delayed, Lightning. Not started yet, set for ')
+    expect(alt).toContain('Delayed, Lightning. Not started yet, was set for ')
     expect(alt).not.toContain('Tied')
+  })
+
+  it('takes the old start for a start only when it was one', () => {
+    const early = game('delayed')
+    const day = {startTimeTbd: true, startDay: '2026-12-29'}
+    expect(hasMissedStart(early)).toBe(true)
+    expect(hasMissedStart(delayed)).toBe(false)
+    expect(hasMissedStart(game('scheduled'))).toBe(false)
+    expect(hasMissedStart({...early, ...day})).toBe(false)
+    expect(getAltText(view({...early, ...day}))).toContain(
+      'Delayed. Not started yet. On Tuesday, December 29, the time isn\u2019t set.',
+    )
+    expect(getAltText(view(game('postponed', day)))).toContain(
+      'Postponed. On Tuesday, December 29, the time isn\u2019t set.',
+    )
   })
 
   it("keeps today's reason off a post made before the stop", () => {

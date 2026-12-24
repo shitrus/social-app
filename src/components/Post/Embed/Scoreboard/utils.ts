@@ -9,6 +9,7 @@ import {
   getStatusWord,
   getUnsetStart,
   getWinner,
+  hasMissedStart,
   hasStarted,
   isNewStatus,
 } from './gameState'
@@ -460,20 +461,18 @@ export function getAltText(game: GameView) {
     tennis ? `${team(h)} against ${team(a)}.` : `${team(a)} at ${team(h)}.`,
   )
   const reason = getStatusReason(game)
-  const noDate = 'The new date isn\u2019t set.'
+  const unset = getUnsetStart(game)
+  const unsetText = unset?.day
+    ? `On ${unset.day.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      })}, the time isn\u2019t set.`
+    : `The ${game.status === 'scheduled' ? '' : 'new '}date isn\u2019t set.`
   switch (game.status) {
     case 'scheduled': {
-      const unset = getUnsetStart(game)
       if (unset) {
-        out.push(
-          unset.day
-            ? `On ${unset.day.toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}, the time isn\u2019t set.`
-            : 'The date isn\u2019t set.',
-        )
+        out.push(unsetText)
         break
       }
       const d = new Date(game.startsAt)
@@ -493,7 +492,7 @@ export function getAltText(game: GameView) {
     }
     case 'postponed':
       out.push(reason ? `Postponed, ${reason}.` : 'Postponed.')
-      if (getUnsetStart(game)) out.push(noDate)
+      if (unset) out.push(unsetText)
       break
     case 'canceled':
       out.push(reason ? `Canceled, ${reason}.` : 'Canceled.')
@@ -517,8 +516,9 @@ export function getAltText(game: GameView) {
         game.status === 'suspended' ? ', to be finished another day' : ''
       out.push(`${[word, reason].filter(Boolean).join(', ')}${later}.`)
       if (stopped && !hasStarted(game)) {
-        const at = formatKickoff(game.startsAt)
-        if (at) out.push(`Not started yet, set for ${at}.`)
+        const at = hasMissedStart(game) && formatKickoff(game.startsAt)
+        out.push(`Not started yet${at ? `, was set for ${at}` : ''}.`)
+        if (unset) out.push(unsetText)
         break
       }
       out.push(`${tennis ? getTennisScore(game) : score()}.`)

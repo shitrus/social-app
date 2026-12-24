@@ -20,6 +20,7 @@ import {
   getUnsetStart,
   getUnsetStartText,
   getWinner,
+  hasMissedStart,
   hasStarted,
   isNewStatus,
 } from './gameState'
@@ -580,6 +581,7 @@ function StatusLine({game}: {game: GameView}) {
       game.venue,
     ]
   } else if (isNewStatus(game.status)) {
+    const start = hasMissedStart(game) && formatKickoff(game.startsAt)
     // Why it stands still and where it stopped, or when it was to start.
     parts = hasStarted(game)
       ? [
@@ -590,7 +592,11 @@ function StatusLine({game}: {game: GameView}) {
             ? l`To be finished another day`
             : undefined,
         ]
-      : [reason, formatKickoff(game.startsAt), game.venue]
+      : [
+          reason,
+          start ? l`Was set for ${start}` : getUnsetStartText(game),
+          game.venue,
+        ]
   } else {
     parts = [
       game.status === 'postponed' && getUnsetStart(game)

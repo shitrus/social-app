@@ -27,6 +27,7 @@ import {
   getUnsetStart,
   getUnsetStartText,
   getWinner,
+  hasMissedStart,
   hasStarted,
   isNewStatus,
 } from '#/components/Post/Embed/Scoreboard/gameState'
@@ -116,12 +117,12 @@ function noteText(g: PanelGame, others: PanelGame[]) {
   return [
     getGameNumberLabel(g, others),
     stopped || g.status === 'postponed' ? getStatusReason(g) : undefined,
-    stopped && !hasStarted(g) ? `Was set for ${startText(g.startsAt)}` : '',
+    hasMissedStart(g) ? `Was set for ${startText(g.startsAt)}` : '',
     stopped && g.status !== 'interval'
       ? [g.period, g.clock].filter(Boolean).join(' ')
       : '',
     g.status === 'suspended' ? 'To be finished another day' : '',
-    g.status === 'postponed' && unset ? getUnsetStartText(g) : '',
+    unset && (stopped || g.status === 'postponed') ? getUnsetStartText(g) : '',
   ]
     .filter(Boolean)
     .join(' \u00b7 ')

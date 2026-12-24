@@ -247,6 +247,17 @@ export function getUnsetStartText(
 }
 
 /**
+ * Whether startsAt is the start a game was set for and didn't make: it is held
+ * up and hasn't begun. That isn't when it will start, so it is never shown as
+ * if it were.
+ */
+export function hasMissedStart(game: GameState) {
+  return (
+    isNewStatus(game.status) && !hasStarted(game) && game.startTimeTbd !== true
+  )
+}
+
+/**
  * What will fill a side that isn't known yet: "Winner of Orange Bowl".
  * Nobody follows, picks or roots for a side that has this.
  */
