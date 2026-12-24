@@ -118,15 +118,20 @@ function statusText(g: PanelGame) {
 function noteText(g: PanelGame, others: PanelGame[]) {
   const stopped = isNewStatus(g.status)
   const unset = getUnsetStart(g)
-  // Where it stopped: "Top 5th", "End P1". Not twice: a break can go by its own name.
-  const at = stopped ? [g.period, g.clock].filter(Boolean).join(' ') : ''
-  return [
-    getGameNumberLabel(g, others),
+  const reason =
     stopped || g.status === 'postponed' || getNoResult(g)
       ? getStatusReason(g)
-      : undefined,
+      : undefined
+  // Where it stopped: "Top 5th", "End P1". A break can have that for its name ("Lunch"), and a delay for its reason.
+  const at = stopped ? [g.period, g.clock].filter(Boolean).join(' ') : ''
+  const said = [getStatusWord(g), reason].some(
+    x => x?.toLowerCase() === at.toLowerCase(),
+  )
+  return [
+    getGameNumberLabel(g, others),
+    reason,
     hasMissedStart(g) ? `Was set for ${startText(g.startsAt)}` : '',
-    at.toLowerCase() !== getStatusWord(g).toLowerCase() ? at : '',
+    said ? '' : at,
     g.status === 'suspended' && hasStarted(g)
       ? 'To be finished another day'
       : '',

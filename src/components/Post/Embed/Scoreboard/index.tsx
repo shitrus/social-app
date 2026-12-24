@@ -589,11 +589,12 @@ function StatusLine({game}: {game: GameView}) {
     ]
   } else if (isNewStatus(game.status)) {
     const start = hasMissedStart(game) && formatKickoff(game.startsAt)
+    const period = getPeriodLabel(game.period)
     // Why it stands still and where it stopped, or when it was to start.
     parts = hasStarted(game)
       ? [
-          reason,
-          getPeriodLabel(game.period),
+          reason === period ? undefined : reason,
+          period,
           game.clock,
           game.status === 'suspended'
             ? l`To be finished another day`
