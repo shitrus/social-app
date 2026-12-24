@@ -167,13 +167,18 @@ export function refFor(g: ScorecardGame): ScorecardRef {
     : {kind: g.kind, key: g.key}
 }
 
-export function prepareScorecard(game: ScorecardRef, auth?: ScorecardAuth) {
+export function prepareScorecard(
+  game: ScorecardRef,
+  auth?: ScorecardAuth,
+  signal?: AbortSignal,
+) {
   return scorecardCall<ScorecardAttachment>(
     '/prepare',
     {
       method: 'POST',
       headers: {'content-type': 'application/json'},
       body: JSON.stringify(game),
+      signal,
     },
     auth,
   )

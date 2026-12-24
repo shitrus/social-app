@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Keyboard, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -15,7 +15,7 @@ import {
   searchScorecards,
 } from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
@@ -91,6 +91,9 @@ function ScorecardSearch({
     [pdsClient, did],
   )
 
+  // Closing the window cancels what it was still loading
+  useEffect(() => () => abort.current?.abort(), [])
+
   const onSearch = useCallback(async () => {
     const q = query.trim()
     if (!q || searching) return
@@ -98,6 +101,8 @@ function ScorecardSearch({
     const ac = new AbortController()
     abort.current = ac
     setSearching(true)
+    setPreparing(null)
+    setResult(null)
     setError(null)
     try {
       const r = await searchScorecards(q, ac.signal, auth)
@@ -112,22 +117,27 @@ function ScorecardSearch({
   const onPick = useCallback(
     async (game: ScorecardGame) => {
       if (preparing) return
+      const ac = new AbortController()
+      abort.current = ac
       setPreparing(game.key)
       setError(null)
       try {
-        const sc = await prepareScorecard(refFor(game), auth)
-        control.close(() => onSelect(sc))
+        const sc = await prepareScorecard(refFor(game), auth, ac.signal)
+        if (!ac.signal.aborted) control.close(() => onSelect(sc))
       } catch (e) {
-        setError(errorText(e))
+        if (!ac.signal.aborted) setError(errorText(e))
       } finally {
-        setPreparing(null)
+        if (!ac.signal.aborted) setPreparing(null)
       }
     },
     [control, onSelect, preparing, auth],
   )
 
   return (
-    <Dialog.ScrollableInner label={_(msg`Add a scorecard`)}>
+    <Dialog.ScrollableInner
+      label={_(msg`Add a scorecard`)}
+      // The window takes the focus when a focused button in it goes away
+      style={web({outline: 'none'})}>
       <View style={[a.gap_md]}>
         <Text style={[a.text_2xl, a.font_semi_bold, a.leading_tight]}>
           <Trans>Add a scorecard</Trans>
@@ -142,11 +152,12 @@ function ScorecardSearch({
                 <Dialog.Input
                   testID="scorecardSearchInput"
                   label={_(msg`Search for a game`)}
-                  placeholder={_(msg`e.g. Bengals, Wildcats, golf, Leclerc`)}
+                  placeholder={_(msg`e.g. Bengals, golf`)}
                   value={query}
                   onChangeText={setQuery}
                   autoFocus
                   returnKeyType="search"
+                  blurOnSubmit={false}
                   onSubmitEditing={() => void onSearch()}
                 />
               </TextField.Root>

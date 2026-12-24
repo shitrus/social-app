@@ -6,6 +6,7 @@ import {
   errorText,
   isScorecardAttachment,
   parseScorecardUrl,
+  prepareScorecard,
   SCORE_BOT_DID,
   searchScorecards,
 } from './scorecard'
@@ -179,5 +180,22 @@ describe('errorText', () => {
     ]) {
       expect(errorText(e)).toBe(OTHER)
     }
+  })
+})
+
+describe('prepareScorecard', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('can be cancelled', async () => {
+    const fetch = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response('{}', {headers: {'content-type': 'application/json'}}),
+      )
+    const {signal} = new AbortController()
+    await prepareScorecard({rkey: 'nba-1'}, undefined, signal)
+    expect(fetch.mock.calls[0][1]?.signal).toBe(signal)
   })
 })
