@@ -254,17 +254,24 @@ export function getPlaceholder(side: SideState | undefined) {
   return oneLine(side?.placeholder, 128) || undefined
 }
 
+/** Enough of a game to tell which one of a doubleheader it is. */
+type NumberedGame = Pick<GameState, 'gameNumber' | 'startsAt' | 'startDay'> &
+  Partial<Pick<GameState, 'home' | 'away'>>
+
 /**
  * "Game 2". A first game says so only next to its second one in the same list:
  * a 1 alone means nothing.
  */
-export function getGameNumberLabel(game: GameState, others: GameState[] = []) {
+export function getGameNumberLabel(
+  game: NumberedGame,
+  others: NumberedGame[] = [],
+) {
   const n = game.gameNumber
   if (!isCount(n) || n < 1) return
-  const key = (g: GameState) =>
+  const key = (g: NumberedGame) =>
     [
       ...[g.home, g.away]
-        .map(s => s.teamRef || s.abbreviation || s.name || '')
+        .map(s => s?.teamRef || s?.abbreviation || s?.name || '')
         .sort(),
       (parseDay(g.startDay) ?? new Date(g.startsAt ?? '')).toDateString(),
     ].join('|')

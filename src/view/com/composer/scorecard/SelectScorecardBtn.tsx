@@ -23,6 +23,7 @@ import {type DialogControlProps} from '#/components/Dialog'
 import * as TextField from '#/components/forms/TextField'
 import {Live_Stroke2_Corner0_Rounded as ScoreIcon} from '#/components/icons/Live'
 import {Loader} from '#/components/Loader'
+import {getGameNumberLabel} from '#/components/Post/Embed/Scoreboard/gameState'
 import {Text} from '#/components/Typography'
 
 type Props = {
@@ -187,7 +188,9 @@ function ScorecardSearch({
                 <Button
                   key={g.key}
                   testID={`scorecardGame-${g.rkey}`}
-                  label={`${g.title}. ${g.line}`}
+                  label={[g.title, getGameNumberLabel(g, result.games), g.line]
+                    .filter(Boolean)
+                    .join('. ')}
                   onPress={() => void onPick(g)}
                   disabled={!!preparing}
                   style={[
@@ -206,6 +209,7 @@ function ScorecardSearch({
                       <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
                         {[
                           g.leagueLabel || g.league.toUpperCase(),
+                          getGameNumberLabel(g, result.games),
                           g.best && _(msg`Best match`),
                         ]
                           .filter(Boolean)

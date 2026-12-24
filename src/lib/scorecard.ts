@@ -68,6 +68,10 @@ export type ScorecardGame = {
   rkey: string
   status: string
   startsAt?: string
+  /** The day at the venue, YYYY-MM-DD. */
+  startDay?: string
+  /** 2 for the second game of a doubleheader: both have the same title. */
+  gameNumber?: number
   away?: {
     name?: string
     abbreviation?: string

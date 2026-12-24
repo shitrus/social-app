@@ -244,6 +244,9 @@ describe('sides and doubleheaders', () => {
       getGameNumberLabel(one, [one, {...two, startDay: '2026-09-24'}]),
     ).toBeUndefined()
     expect(getGameNumberLabel(game('scheduled'))).toBeUndefined()
+    // the composer's list has leaderboards in it too, which have no sides
+    expect(getGameNumberLabel(one, [{}, {...two}])).toBe('Game 1')
+    expect(getGameNumberLabel({}, [one, two])).toBeUndefined()
     expect(getHeading({...two, league: 'MLB'})).toBe('MLB · Game 2')
   })
 })
