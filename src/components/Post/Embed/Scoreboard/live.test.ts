@@ -109,7 +109,7 @@ describe('mergeLive', () => {
   })
 
   it('takes a stop, and the sets of a tennis match', () => {
-    for (const status of ['delayed', 'suspended', 'interval']) {
+    for (const status of ['delayed', 'suspended', 'interval', 'odd-word']) {
       expect(isLiveEntry({...entry, status})).toBe(true)
       expect(mergeLive(game, {...entry, status}).status).toBe(status)
     }
@@ -128,6 +128,24 @@ describe('mergeLive', () => {
     expect(mergeLive(game, rain).statusReason).toBe('Rain')
     const held = {...game, status: 'delayed', statusReason: 'Rain'}
     expect(mergeLive(held, entry).statusReason).toBeUndefined()
+    expect(mergeLive(held, {...entry, status: 'delayed'}).statusReason).toBe(
+      'Rain',
+    )
+    // the line score of an entry takes the place of the record's, and its text
+    const sets = (home: number, away: number) => ({
+      $type: 'com.professorbutts.sports.defs#lineScore',
+      periods: [{label: 'Set 1', home, away}],
+    })
+    const match: Game = {
+      ...game,
+      sport: 'tennis',
+      home: {...game.home, scoreDisplay: '3'},
+      away: {...game.away, scoreDisplay: '2'},
+      stats: [sets(3, 2), {$type: 'other'}],
+    }
+    const later = mergeLive(match, {...entry, stats: [sets(5, 4)]})
+    expect(later.stats).toEqual([sets(5, 4), {$type: 'other'}])
+    expect(later.home.scoreDisplay).toBeUndefined()
     // an entry without them leaves the record's
     const kept = {...game, home: {...game.home, scoreDisplay: '6'}}
     expect(mergeLive(kept, entry).home.scoreDisplay).toBe('6')
@@ -177,7 +195,8 @@ describe('isLiveEntry', () => {
       null,
       'live',
       [entry],
-      {...entry, status: 'odd-word'},
+      {...entry, status: ''},
+      {...entry, status: '<b>live</b>'},
       {...entry, status: undefined},
       {...entry, home: {score: -3}},
       {...entry, away: {score: 1.5}},

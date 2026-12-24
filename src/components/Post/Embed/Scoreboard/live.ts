@@ -39,6 +39,8 @@ export type LiveEntry = {
   lastPlay?: string
   /** Why it stands still, e.g. 'Rain'. */
   statusReason?: string
+  /** Stats blocks that change with it: the line score of a tennis match. */
+  stats?: unknown
   /** When the bot saw this state. */
   updatedAt: string
   /** updatedAt of the last game record the bot wrote. */
@@ -47,17 +49,8 @@ export type LiveEntry = {
   ageMs: number
 }
 
-const STATUSES = [
-  'scheduled',
-  'live',
-  'halftime',
-  'interval',
-  'delayed',
-  'suspended',
-  'final',
-  'postponed',
-  'canceled',
-]
+/** A status is a word: one we don't know yet is shown as it is. */
+const STATUS = /^[a-z][a-z0-9 _-]{0,47}$/i
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -73,14 +66,14 @@ function hasScore(v: unknown) {
 }
 
 /**
- * A usable entry: a known status, whole scores of 0 or more, a parseable
+ * A usable entry: a status word, whole scores of 0 or more, a parseable
  * updatedAt and its age. The other fields are checked where they're used.
  */
 export function isLiveEntry(v: unknown): v is LiveEntry {
   return (
     isObject(v) &&
     typeof v.status === 'string' &&
-    STATUSES.includes(v.status) &&
+    STATUS.test(v.status) &&
     hasScore(v.home) &&
     hasScore(v.away) &&
     typeof v.updatedAt === 'string' &&
@@ -98,11 +91,30 @@ export function liveUrl(did: string, rkey: string) {
   return `${LIVE_ORIGIN}/live/${encodeURIComponent(did)}/${encodeURIComponent(rkey)}.json`
 }
 
-/** A side's score from the entry; the sets of a tennis match go with it. */
-function liveSide(team: Competitor, side: LiveEntry['home']): Competitor {
-  return typeof side.scoreDisplay === 'string'
-    ? {...team, score: side.score, scoreDisplay: side.scoreDisplay}
-    : {...team, score: side.score}
+function blocks(stats: unknown): unknown[] {
+  return Array.isArray(stats) ? (stats as unknown[]) : []
+}
+
+/** The entry's stats blocks, and the record's of other kinds. */
+function liveStats(game: Game, entry: LiveEntry) {
+  const fresh = blocks(entry.stats)
+  if (!fresh.length) return game.stats
+  const kind = (x: unknown) => (isObject(x) ? x.$type : undefined)
+  const kinds = fresh.map(kind)
+  return [...fresh, ...blocks(game.stats).filter(x => !kinds.includes(kind(x)))]
+}
+
+/**
+ * One side's score from the entry. In tennis the sets go with it: as text, or
+ * in the entry's line score, which the record's older text must not hide.
+ */
+function liveSide(game: Game, entry: LiveEntry, at: 'home' | 'away') {
+  const {score, scoreDisplay} = entry[at]
+  const team: Competitor = {...game[at], score}
+  if (typeof scoreDisplay === 'string') return {...team, scoreDisplay}
+  if (game.sport === 'tennis' && blocks(entry.stats).length)
+    return {...team, scoreDisplay: undefined}
+  return team
 }
 
 function livePeriod(p: Period | undefined): Period | undefined {
@@ -117,6 +129,8 @@ function livePeriod(p: Period | undefined): Period | undefined {
  * (scoreboard live.js overlay): status, both scores, period, clock, situation,
  * last play and updatedAt come from the entry, everything else from the
  * record, and what the entry lacks is dropped (there is no clock at halftime).
+ * Why a game stands still goes with the state it came with, and an entry can
+ * bring the sets of a tennis match.
  * The record comes back as it is when the entry is missing, unusable, over two
  * minutes old or not newer than the record, or once the record says the game
  * is over.
@@ -131,8 +145,8 @@ export function mergeLive(
   return {
     ...game,
     status: entry.status,
-    home: liveSide(game.home, entry.home),
-    away: liveSide(game.away, entry.away),
+    home: liveSide(game, entry, 'home'),
+    away: liveSide(game, entry, 'away'),
     period: livePeriod(entry.period),
     clock:
       typeof entry.clock === 'string' && entry.clock ? entry.clock : undefined,
@@ -142,7 +156,12 @@ export function mergeLive(
         ? entry.lastPlay
         : undefined,
     statusReason:
-      typeof entry.statusReason === 'string' ? entry.statusReason : undefined,
+      typeof entry.statusReason === 'string' && entry.statusReason
+        ? entry.statusReason
+        : entry.status === game.status
+          ? game.statusReason
+          : undefined,
+    stats: liveStats(game, entry),
     updatedAt: entry.updatedAt,
   }
 }
