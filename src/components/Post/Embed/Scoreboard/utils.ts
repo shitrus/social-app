@@ -1,8 +1,10 @@
 import {AtUri} from '@atproto/syntax'
 
 import {
+  getDecision,
   getEarlyEnd,
   getGameNumberLabel,
+  getNoResult,
   getPlaceholder,
   getSets,
   getStatusReason,
@@ -409,14 +411,18 @@ function periodName(p?: {label?: string; number?: number}): string {
   return label || (p.number ? `period ${p.number}` : '')
 }
 
-export function formatGameDate(startsAt: string) {
-  const d = new Date(startsAt)
-  if (Number.isNaN(d.getTime())) return
-  return d.toLocaleDateString(undefined, {
+export function formatDay(d: Date | undefined) {
+  return d?.toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   })
+}
+
+export function formatGameDate(startsAt: string) {
+  const d = new Date(startsAt)
+  if (Number.isNaN(d.getTime())) return
+  return formatDay(d)
 }
 
 export function formatKickoff(startsAt: string) {
@@ -500,7 +506,14 @@ export function getAltText(game: GameView) {
     case 'halftime':
       out.push(`Halftime. ${score()}.`)
       break
-    case 'final':
+    case 'final': {
+      if (getNoResult(game)) {
+        out.push(
+          `Abandoned${reason ? ` (${reason})` : ''}, no result.`,
+          tennis ? `${getTennisScore(game)}.` : `${score()} when it stopped.`,
+        )
+        break
+      }
       if (tennis) {
         out.push(...getTennisResult(game))
         break
@@ -508,12 +521,17 @@ export function getAltText(game: GameView) {
       out.push(
         `Final${/OT/i.test(game.period?.label || '') ? ' in overtime' : ''}. ${score()}.`,
       )
+      const decision = getDecision(game)
+      if (decision) out.push(`${decision}.`)
       break
+    }
     default: {
       const stopped = isNewStatus(game.status)
       const word = stopped ? getStatusWord(game) : 'Live'
       const later =
-        game.status === 'suspended' ? ', to be finished another day' : ''
+        game.status === 'suspended' && hasStarted(game)
+          ? ', to be finished another day'
+          : ''
       out.push(`${[word, reason].filter(Boolean).join(', ')}${later}.`)
       if (stopped && !hasStarted(game)) {
         const at = hasMissedStart(game) && formatKickoff(game.startsAt)
@@ -650,7 +668,9 @@ function getTennisResult(game: Game) {
   const sets = getSetList(game, side)
   return [
     `Final. ${won} beat ${lost}${sets ? ` ${sets}` : ''}.`,
-    ...(early === 'retired' ? [`${lost} retired.`] : []),
+    ...(early
+      ? [`${lost} ${early === 'retired' ? 'retired' : 'defaulted'}.`]
+      : []),
   ]
 }
 

@@ -9,6 +9,7 @@ import {useQuery} from '@tanstack/react-query'
 
 import {type ScorecardAuth, scorecardCall} from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
+import {type GameResult} from '#/components/Post/Embed/Scoreboard/gameState'
 import {type Game} from '#/components/Post/Embed/Scoreboard/types'
 
 export type PanelSide = {
@@ -45,7 +46,7 @@ export type PanelGame = {
   startDay?: string
   gameNumber?: number
   statusReason?: string
-  result?: {outcome?: string; method?: string}
+  result?: GameResult
 }
 export type PanelBoard = {
   kind: 'leaderboard'

@@ -30,6 +30,9 @@ type SideState = {
   winner?: boolean
 }
 
+/** How a finished game was decided (defs#result), when the record says it. */
+export type GameResult = {outcome?: string; method?: string; text?: string}
+
 /** The part of a game record, or of a game in the panel's list, read here. */
 export type GameState = {
   status: string
@@ -41,7 +44,7 @@ export type GameState = {
   statusReason?: string
   /** An object on the record, its label in the panel's list. */
   period?: {number?: number; label?: string} | string
-  result?: {outcome?: string; method?: string}
+  result?: GameResult
   stats?: unknown
   home: SideState
   away: SideState
@@ -74,6 +77,13 @@ function oneLine(v: unknown, max: number) {
         .join('')
         .trimEnd()}…`
     : chars.join('')
+}
+
+/** What a list of ours says for a word out of a record. */
+function lookUp(words: Record<string, string>, key: unknown) {
+  return typeof key === 'string' && Object.hasOwn(words, key)
+    ? words[key]
+    : undefined
 }
 
 /** delayed, suspended, interval, or a word we don't know. None of them means the game is over. */
@@ -126,7 +136,7 @@ export function getStatusWord(
     ].map(x => oneLine(x, 64))
     return capitalize(
       names.find(x => BREAK_NAME.test(x)) ??
-        BREAKS[game.sport ?? ''] ??
+        lookUp(BREAKS, game.sport) ??
         'Break',
     )
   }
@@ -194,8 +204,10 @@ export function getSets(game: GameState): SetScore[] {
 }
 
 /**
- * Whether there is a score to show, under way or over. 'delayed' and unknown
- * words don't say, so the game has to show it: points, a period or a set.
+ * Whether there is a score to show, under way or over. 'delayed', 'suspended'
+ * and unknown words don't say (a game can be suspended before anything was
+ * played), so the game has to show it: points, a period or a set. The bot, the
+ * index and the card service tell it the same way.
  */
 export function hasStarted(game: GameState) {
   const {status, period} = game
@@ -204,7 +216,6 @@ export function hasStarted(game: GameState) {
   }
   return (
     status === 'interval' ||
-    status === 'suspended' ||
     !!game.home.score ||
     !!game.away.score ||
     (typeof period === 'string' ? period !== '' : !!period?.number) ||
@@ -244,6 +255,17 @@ export function getUnsetStartText(
   if (unset.day)
     return `${unset.day.toLocaleDateString(undefined, format)}, time not set`
   return game.status === 'postponed' ? 'New date not set' : 'Date not set'
+}
+
+/**
+ * The day a game that is over was played, on this device's calendar. One that
+ * never got a time has only its day at the venue: startsAt is then the last
+ * minute of it, which is the next day further east.
+ */
+export function getDayPlayed(game: GameState) {
+  if (game.startTimeTbd === true) return parseDay(game.startDay)
+  const d = new Date(game.startsAt ?? '')
+  return Number.isNaN(d.getTime()) ? undefined : d
 }
 
 /**
@@ -293,20 +315,29 @@ export function getGameNumberLabel(
   return n > 1 || isFirstOfTwo() ? `Game ${n}` : undefined
 }
 
-/** Tennis: a match that ended early. A walkover was never played. */
+/**
+ * Tennis: a match that ended early. A walkover was never played, a player who
+ * defaulted was disqualified.
+ */
 export function getEarlyEnd(game: GameState) {
   const method = game.result?.method
   return game.sport === 'tennis' &&
     game.status === 'final' &&
-    (method === 'retired' || method === 'walkover')
+    (method === 'retired' || method === 'default' || method === 'walkover')
     ? method
     : undefined
 }
 
+/** The side with more points. */
+function getLeader(game: GameState): 'home' | 'away' | undefined {
+  const [home, away] = [game.home.score ?? 0, game.away.score ?? 0]
+  return home === away ? undefined : home > away ? 'home' : 'away'
+}
+
 /**
  * Which side won a finished game: by the record's own result when it has one
- * (a walkover has no score to go by, and an abandoned game no winner), else by
- * the score.
+ * (a shootout or a walkover has no score to go by, and an abandoned game no
+ * winner), else by the score.
  */
 export function getWinner(game: GameState): 'home' | 'away' | undefined {
   if (game.status !== 'final') return
@@ -316,6 +347,46 @@ export function getWinner(game: GameState): 'home' | 'away' | undefined {
   }
   if (game.home.winner === true) return 'home'
   if (game.away.winner === true) return 'away'
-  const [home, away] = [game.home.score ?? 0, game.away.score ?? 0]
-  return home === away ? undefined : home > away ? 'home' : 'away'
+  return getLeader(game)
+}
+
+/**
+ * A game that started, was stopped for good and has no winner: 'final' on its
+ * record, with the score it stopped at. In the card service's words.
+ */
+export function getNoResult(game: GameState) {
+  if (game.status !== 'final' || game.result?.outcome !== 'no-result') return
+  return game.sport === 'cricket' ? 'No result' : 'Abandoned'
+}
+
+const NOBODY_WON: Record<string, string> = {
+  draw: 'Draw',
+  void: 'Struck from the record',
+}
+const WON_BY: Record<string, string> = {
+  penalties: ' on penalties',
+  shootout: ' in a shootout',
+  'super-over': ' in a super over',
+  'bowl-out': ' in a bowl-out',
+  dls: ' by the DLS method',
+  forfeit: ' by forfeit',
+}
+
+/**
+ * How a finished game was decided, when its score doesn't say who won: "Arsenal
+ * won on penalties", "Match drawn". The record's own line comes first.
+ * Undefined when the score says it, or the card another way (getEarlyEnd,
+ * getNoResult).
+ */
+export function getDecision(game: GameState) {
+  const {outcome, method, text} =
+    (game.status === 'final' && game.result) || ({} as GameResult)
+  const winner = getWinner(game)
+  if (!outcome || getEarlyEnd(game) || getNoResult(game)) return
+  if (winner === getLeader(game) && outcome !== 'void') return
+  const line = oneLine(text, 128)
+  if (line) return line
+  if (!winner) return lookUp(NOBODY_WON, outcome)
+  const {name, abbreviation} = game[winner]
+  return `${name || abbreviation || 'Team'} won${lookUp(WON_BY, method) ?? ''}`
 }

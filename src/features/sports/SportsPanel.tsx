@@ -19,8 +19,10 @@ import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
 import {
+  getDecision,
   getEarlyEnd,
   getGameNumberLabel,
+  getNoResult,
   getPlaceholder,
   getStatusReason,
   getStatusWord,
@@ -99,8 +101,9 @@ function statusText(g: PanelGame) {
   if (g.status === 'halftime') return 'Half'
   if (g.status === 'live') return [g.period, g.clock].filter(Boolean).join(' ')
   const early = getEarlyEnd(g)
-  if (early) return early === 'walkover' ? 'Walkover' : 'Final, retired'
-  if (g.status === 'final') return g.period ? `Final/${g.period}` : 'Final'
+  if (early) return early === 'walkover' ? 'Walkover' : `Final, ${early}`
+  if (g.status === 'final')
+    return getNoResult(g) ?? (g.period ? `Final/${g.period}` : 'Final')
   const unset = getUnsetStartText(g, {month: 'short', day: 'numeric'})
   if (g.status === 'scheduled') return unset ?? startText(g.startsAt)
   if (isNewStatus(g.status)) return getStatusWord(g)
@@ -109,20 +112,26 @@ function statusText(g: PanelGame) {
 
 /**
  * A line under a game for what its row has no room for: "Game 2", why it
- * stands still and where it stopped, or when it was to start.
+ * stands still and where it stopped, when it was to start, or who won when the
+ * score doesn't say.
  */
 function noteText(g: PanelGame, others: PanelGame[]) {
   const stopped = isNewStatus(g.status)
   const unset = getUnsetStart(g)
+  // Where it stopped: "Top 5th", "End P1". Not twice: a break can go by its own name.
+  const at = stopped ? [g.period, g.clock].filter(Boolean).join(' ') : ''
   return [
     getGameNumberLabel(g, others),
-    stopped || g.status === 'postponed' ? getStatusReason(g) : undefined,
+    stopped || g.status === 'postponed' || getNoResult(g)
+      ? getStatusReason(g)
+      : undefined,
     hasMissedStart(g) ? `Was set for ${startText(g.startsAt)}` : '',
-    stopped && g.status !== 'interval'
-      ? [g.period, g.clock].filter(Boolean).join(' ')
+    at.toLowerCase() !== getStatusWord(g).toLowerCase() ? at : '',
+    g.status === 'suspended' && hasStarted(g)
+      ? 'To be finished another day'
       : '',
-    g.status === 'suspended' ? 'To be finished another day' : '',
     unset && (stopped || g.status === 'postponed') ? getUnsetStartText(g) : '',
+    getDecision(g),
   ]
     .filter(Boolean)
     .join(' \u00b7 ')

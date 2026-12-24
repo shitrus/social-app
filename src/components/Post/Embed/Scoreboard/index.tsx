@@ -13,7 +13,10 @@ import {TeamLogo} from '#/features/sports/TeamLogo'
 import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
 import {
+  getDayPlayed,
+  getDecision,
   getEarlyEnd,
+  getNoResult,
   getPlaceholder,
   getStatusReason,
   getStatusWord,
@@ -44,7 +47,7 @@ import {
 } from './useScoreRecordQuery'
 import {
   applySnapshot,
-  formatGameDate,
+  formatDay,
   formatKickoff,
   getAltText,
   getHeading,
@@ -394,9 +397,8 @@ function StatusPill({game}: {game: GameView}) {
       label =
         getEarlyEnd(game) === 'walkover'
           ? l`WALKOVER`
-          : /OT/i.test(game.period?.label || '')
-            ? l`FINAL/OT`
-            : l`FINAL`
+          : (getNoResult(game)?.toUpperCase() ??
+            (/OT/i.test(game.period?.label || '') ? l`FINAL/OT` : l`FINAL`))
       break
     case 'postponed':
       label = l`POSTPONED`
@@ -573,11 +575,16 @@ function StatusLine({game}: {game: GameView}) {
     parts = [l`Halftime`]
   } else if (game.status === 'final') {
     const loser = getWinner(game) === 'home' ? game.away : game.home
+    const early = getEarlyEnd(game)
+    // First what the score doesn't say: who won a shootout, why it ended.
     parts = [
-      getEarlyEnd(game) === 'retired'
+      early === 'retired'
         ? l`${teamName(loser)} retired`
-        : undefined,
-      formatGameDate(game.startsAt),
+        : early === 'default'
+          ? l`${teamName(loser)} defaulted`
+          : getDecision(game),
+      getNoResult(game) && reason,
+      formatDay(getDayPlayed(game)),
       game.venue,
     ]
   } else if (isNewStatus(game.status)) {

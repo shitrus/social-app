@@ -2,8 +2,11 @@ import {describe, expect, it} from '@jest/globals'
 
 import {
   type GameState,
+  getDayPlayed,
+  getDecision,
   getEarlyEnd,
   getGameNumberLabel,
+  getNoResult,
   getPlaceholder,
   getSets,
   getStatusReason,
@@ -18,6 +21,7 @@ import {
 import {type Game, type GameView} from './types'
 import {
   applySnapshot,
+  formatDay,
   getAltText,
   getHeading,
   getRefreshInterval,
@@ -133,14 +137,16 @@ describe('hasStarted', () => {
   it('goes by the word when the word says it', () => {
     const started = OLD_WORDS.filter(s => hasStarted(game(s)))
     expect(started).toEqual(['live', 'halftime', 'final'])
-    expect(hasStarted(game('suspended'))).toBe(true)
     expect(hasStarted(game('interval'))).toBe(true)
   })
 
-  it('needs points, a period or a set for a delay', () => {
-    expect(hasStarted(game('delayed'))).toBe(false)
-    expect(hasStarted(game('delayed', {period: {number: 0}}))).toBe(false)
-    expect(hasStarted(game('delayed', {period: {number: 2}}))).toBe(true)
+  it('needs points, a period or a set for a delay or a suspension', () => {
+    for (const status of ['delayed', 'suspended']) {
+      expect(hasStarted(game(status))).toBe(false)
+      expect(hasStarted(game(status, {period: {number: 0}}))).toBe(false)
+      expect(hasStarted(game(status, {period: {number: 2}}))).toBe(true)
+      expect(hasStarted(game(status, {away: {name: 'B', score: 1}}))).toBe(true)
+    }
     expect(hasStarted(game('odd', {home: {name: 'A', score: 3}}))).toBe(true)
     expect(hasStarted({...game('delayed'), period: 'Q2'} as GameState)).toBe(
       true,
@@ -158,7 +164,8 @@ describe('hasStarted', () => {
 
   it('shows no 0-0 before a start', () => {
     expect(showsScore(game('delayed'))).toBe(false)
-    expect(showsScore(game('suspended'))).toBe(true)
+    expect(showsScore(game('suspended'))).toBe(false)
+    expect(showsScore(game('suspended', {period: {number: 1}}))).toBe(true)
     expect(showsScore(game('postponed', UNSET))).toBe(false)
     // as before
     expect(OLD_WORDS.filter(s => showsScore(game(s)))).toEqual(
@@ -194,6 +201,23 @@ describe('no time set', () => {
 
   it('is over once play begins', () => {
     expect(getUnsetStart(game('live', UNSET))).toBeUndefined()
+  })
+
+  it('dates a finished game by its day, not by the placeholder', () => {
+    // the last minute of December 29 in Los Angeles is the 30th here
+    const played = (more: Partial<Game>) =>
+      formatDay(
+        getDayPlayed(
+          game('final', {startsAt: '2026-12-30T07:59:00.000Z', ...more}),
+        ),
+      )
+    expect(played(UNSET)).toBe('Tue, Dec 29')
+    expect(played({startTimeTbd: true})).toBeUndefined()
+    // one with a time: by its start, as ever
+    const start = formatDay(new Date('2026-12-30T07:59:00.000Z'))
+    expect(played({})).toBe(start)
+    expect(played({startDay: '2026-12-01'})).toBe(start)
+    expect(played({startsAt: 'soon'})).toBeUndefined()
   })
 
   it('never counts down to the placeholder', () => {
@@ -274,6 +298,13 @@ describe('held up', () => {
     const alt = getAltText(view(game('delayed', {statusReason: 'Lightning'})))
     expect(alt).toContain('Delayed, Lightning. Not started yet, was set for ')
     expect(alt).not.toContain('Tied')
+  })
+
+  it('has nothing to finish when it was suspended before the start', () => {
+    const alt = getAltText(view(game('suspended', {statusReason: 'Lightning'})))
+    expect(alt).toContain('Suspended, Lightning. Not started yet, was set for ')
+    expect(alt).not.toMatch(/Tied|finished another day/)
+    expect(hasMissedStart(game('suspended'))).toBe(true)
   })
 
   it('takes the old start for a start only when it was one', () => {
@@ -395,6 +426,9 @@ describe('tennis', () => {
     const retired = done({outcome: 'away', method: 'retired'})
     expect(getAltText(retired)).toContain('Jannik Sinner retired.')
     expect(showsScore(retired)).toBe(true)
+    expect(getAltText(done({outcome: 'home', method: 'default'}))).toContain(
+      'Alexander Zverev defaulted.',
+    )
     const walkover = done(
       {outcome: 'home', method: 'walkover'},
       {
@@ -464,6 +498,86 @@ describe('getWinner', () => {
     expect(final({away: {name: 'B', score: 1, winner: true}})).toBe('away')
     expect(getWinner(game('live', {home: {name: 'A', score: 3}}))).toBe(
       undefined,
+    )
+  })
+})
+
+describe('a result the score does not show', () => {
+  const final = (h: number, a: number, more: Partial<Game> = {}) =>
+    game('final', {
+      sport: 'soccer',
+      league: 'UCL',
+      home: {name: 'Oregon St', abbreviation: 'ORST', score: h},
+      away: {name: 'Stanford', abbreviation: 'STAN', score: a},
+      ...more,
+    })
+  const decided = (h: number, a: number, result: Game['result'] | unknown) =>
+    getDecision(final(h, a, {result: result as Game['result']}))
+
+  it('says who won, and how', () => {
+    const pens = {outcome: 'away', method: 'penalties'}
+    expect(decided(1, 1, pens)).toBe('Stanford won on penalties')
+    expect(getAltText(view(final(1, 1, {result: pens})))).toContain(
+      'Final. Tied 1 to 1. Stanford won on penalties.',
+    )
+    expect(decided(0, 0, {outcome: 'home', method: 'forfeit'})).toBe(
+      'Oregon St won by forfeit',
+    )
+    expect(decided(1, 1, {outcome: 'home', method: 'coin-toss'})).toBe(
+      'Oregon St won',
+    )
+    expect(decided(2, 1, {outcome: 'void'})).toBe('Struck from the record')
+    // cricket: the record's own line, for the side with fewer runs too
+    const tied = 'Match tied (England won the Super Over)'
+    expect(
+      decided(150, 150, {outcome: 'away', method: 'super-over', text: tied}),
+    ).toBe(tied)
+    const dls = 'Stanford won by 12 runs (DLS method)'
+    expect(decided(200, 180, {outcome: 'away', text: dls})).toBe(dls)
+    expect(decided(384, 250, {outcome: 'draw', text: 'Match drawn'})).toBe(
+      'Match drawn',
+    )
+  })
+
+  it('says nothing when the score says it', () => {
+    expect(getDecision(final(1, 1))).toBeUndefined()
+    expect(getDecision(final(2, 1))).toBeUndefined()
+    expect(decided(2, 1, {outcome: 'home', margin: 1})).toBeUndefined()
+    expect(decided(1, 1, {outcome: 'draw'})).toBeUndefined()
+    const line = 'India won by 9 wickets'
+    expect(decided(314, 311, {outcome: 'home', text: line})).toBeUndefined()
+    expect(
+      getDecision({
+        ...final(1, 1, {result: {outcome: 'home'}}),
+        status: 'live',
+      }),
+    ).toBeUndefined()
+  })
+
+  it('calls an abandoned game that', () => {
+    const result = {outcome: 'no-result', text: 'Abandoned'}
+    const off = final(0, 2, {result, statusReason: 'Waterlogged pitch'})
+    expect(getNoResult(off)).toBe('Abandoned')
+    expect(getNoResult({...off, sport: 'cricket'})).toBe('No result')
+    expect(getNoResult(final(0, 2))).toBeUndefined()
+    expect(getDecision(off)).toBeUndefined()
+    expect(getWinner(off)).toBeUndefined()
+    const alt = getAltText(view(off))
+    expect(alt).toContain(
+      'Abandoned (Waterlogged pitch), no result. Stanford 2, Oregon St 0 when it stopped.',
+    )
+    expect(alt).not.toContain('Final')
+  })
+
+  it('takes any record', () => {
+    for (const result of [null, 5, 'x', [], {outcome: {}}, {outcome: 'odd'}]) {
+      expect(decided(2, 1, result)).toBeUndefined()
+    }
+    expect(decided(1, 1, {outcome: 'home', method: 'constructor'})).toBe(
+      'Oregon St won',
+    )
+    expect(getStatusWord({status: 'interval', sport: 'constructor'})).toBe(
+      'Break',
     )
   })
 })

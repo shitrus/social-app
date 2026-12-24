@@ -7,6 +7,8 @@
  * com.professorbutts.sports.scoreboard (formerly .attachment)
  */
 
+import {type GameResult} from './gameState'
+
 export const GAME_COLLECTION = 'com.professorbutts.sports.game'
 export const LEADERBOARD_COLLECTION = 'com.professorbutts.sports.leaderboard'
 export const STANDINGS_COLLECTION = 'com.professorbutts.sports.standings'
@@ -156,8 +158,8 @@ export type Game = {
   gameNumber?: number
   /** Why it was postponed, delayed or suspended, e.g. 'Rain'. */
   statusReason?: string
-  /** How it was decided, when the score alone doesn't say. */
-  result?: {outcome?: string; method?: string}
+  /** Who won and how, on finished games. */
+  result?: GameResult
   /** Stats blocks (a union). Read here: the line score of a tennis match. */
   stats?: unknown
 }
