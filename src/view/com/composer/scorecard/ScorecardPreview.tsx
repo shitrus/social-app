@@ -23,39 +23,37 @@ export function ScorecardPreview({
   const attachment = getScoreboardAttachment({
     [SCOREBOARD_FIELD]: scorecard.scoreboard,
   })
-  const picture = <ScorecardPicture scorecard={scorecard} onRemove={onRemove} />
-  if (!attachment) return picture
+  const picture = <ScorecardPicture scorecard={scorecard} />
   return (
     <View testID="composerScorecard" style={[a.relative, a.mt_lg]}>
-      <ScoreboardEmbed
-        attachment={attachment}
-        link={{
-          $type: 'app.bsky.embed.external#viewExternal',
-          uri: scorecard.external.uri as `${string}:${string}`,
-          title: scorecard.external.title,
-          description: scorecard.external.description,
-        }}
-        fallback={picture}
+      {attachment ? (
+        <ScoreboardEmbed
+          attachment={attachment}
+          link={{
+            $type: 'app.bsky.embed.external#viewExternal',
+            uri: scorecard.external.uri as `${string}:${string}`,
+            title: scorecard.external.title,
+            description: scorecard.external.description,
+          }}
+          fallback={picture}
+        />
+      ) : (
+        picture
+      )}
+      {/* On the card's corner: its status or start time is right inside */}
+      <ExternalEmbedRemoveBtn
+        onRemove={onRemove}
+        style={{top: -14, right: -14}}
       />
-      <ExternalEmbedRemoveBtn onRemove={onRemove} />
     </View>
   )
 }
 
-function ScorecardPicture({
-  scorecard,
-  onRemove,
-}: {
-  scorecard: ScorecardAttachment
-  onRemove: () => void
-}) {
+function ScorecardPicture({scorecard}: {scorecard: ScorecardAttachment}) {
   const t = useTheme()
   return (
     <View
-      testID="composerScorecard"
       style={[
-        a.relative,
-        a.mt_lg,
         a.rounded_md,
         a.overflow_hidden,
         a.border,
@@ -80,7 +78,6 @@ function ScorecardPicture({
           {scorecard.scoreboard.alt}
         </Text>
       </View>
-      <ExternalEmbedRemoveBtn onRemove={onRemove} />
     </View>
   )
 }
