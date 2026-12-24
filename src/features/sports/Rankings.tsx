@@ -33,6 +33,7 @@ import {
 } from '#/components/icons/Chevron'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
+import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
 import {Text} from '#/components/Typography'
 import {com} from '#/lexicons'
 import {type PanelTeam, sportsIndexCall, useScorecardAuth} from './api'
@@ -264,7 +265,7 @@ function TeamSearch({
       for (const g of games) {
         if (g.kind !== 'game' || g.league !== league) continue
         for (const s of [g.away, g.home]) {
-          if (!s?.abbreviation || !s.name) continue
+          if (!s?.abbreviation || !s.name || getPlaceholder(s)) continue
           const subject = teamUri(league, s.abbreviation)
           if (seen.has(subject)) continue
           const e = {subject, name: s.name, note: ''}

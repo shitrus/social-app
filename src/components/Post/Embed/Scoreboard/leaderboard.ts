@@ -1,3 +1,4 @@
+import {getStatusWord, isNewStatus} from './gameState'
 import {
   type Entrant,
   type Leaderboard,
@@ -76,6 +77,11 @@ export function isLeaderboardSnapshot(v: unknown): v is LeaderboardSnapshot {
   )
 }
 
+/** delayed, interval, or a word we don't know: shown as it is, never taken for the end. */
+export function isUnknownWord(status: string) {
+  return isNewStatus(status) && status !== 'suspended' && status !== 'standings'
+}
+
 export function isLeaderboardLive(status: string) {
   return status === 'live' || status === 'suspended'
 }
@@ -87,6 +93,7 @@ export function getLeaderboardRefreshInterval(
 ) {
   if (!board) return false
   if (isLeaderboardLive(board.status)) return 30_000
+  if (isUnknownWord(board.status)) return 60_000
   if (board.status === 'scheduled') {
     const start = Date.parse(board.startsAt)
     if (!Number.isNaN(start) && start - now < 60 * 60_000) return 60_000
@@ -277,7 +284,9 @@ export function getLeaderboardAltText(
               ? 'Postponed'
               : board.status === 'canceled'
                 ? 'Canceled'
-                : 'Live'
+                : isUnknownWord(board.status)
+                  ? getStatusWord(board)
+                  : 'Live'
   const progress = getProgressLabel(board.progress)
   out.push(`${[status, progress].filter(Boolean).join(', ')}.`)
   const rows = pickRows(board.standings, highlight)

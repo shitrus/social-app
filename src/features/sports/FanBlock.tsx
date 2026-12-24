@@ -22,6 +22,7 @@ import {SCORE_BOT_DID} from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
 import {Text} from '#/components/Typography'
 import {com} from '#/lexicons'
 import {
@@ -240,6 +241,8 @@ function StarPicker({
 
 /** A side's team uri: the index's ref, else the bot's <league>-<abbr> uri. */
 function sideRef(game: PanelGame, social: GameSocial, side: 'home' | 'away') {
+  // Nobody roots for a side that isn't known yet.
+  if (getPlaceholder(game[side])) return
   const fromIndex = social.event?.[`${side}_team`]
   if (fromIndex) return fromIndex
   const abbr = game[side].abbreviation

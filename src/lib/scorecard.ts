@@ -74,6 +74,8 @@ export type ScorecardGame = {
     score?: number
     rank?: number
     logoUrl?: string
+    /** Set while this side isn't known: nobody to follow or rank. */
+    placeholder?: string
   }
   home?: {
     name?: string
@@ -81,6 +83,8 @@ export type ScorecardGame = {
     score?: number
     rank?: number
     logoUrl?: string
+    /** Set while this side isn't known: nobody to follow or rank. */
+    placeholder?: string
   }
   /** Drivers or players the card points out (leaderboards and standings). */
   highlight?: string[]

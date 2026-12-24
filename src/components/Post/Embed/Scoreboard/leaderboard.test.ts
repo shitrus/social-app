@@ -4,6 +4,7 @@ import {
   getEntrantNote,
   getFlagPill,
   getLeaderboardAltText,
+  getLeaderboardRefreshInterval,
   getProgressLabel,
   hasLeaderboardChanged,
   pickRows,
@@ -181,5 +182,26 @@ describe('race control', () => {
     expect(
       getEntrantNote({name: 'x', note: 5 as unknown as string}),
     ).toBeUndefined()
+  })
+})
+
+describe('a status nobody told us about', () => {
+  const status = (s: string): LeaderboardView => ({
+    ...board,
+    status: s,
+    isSnapshot: false,
+  })
+  it('is said as it is, and is not the end of the event', () => {
+    expect(getLeaderboardAltText(status('red-flagged'))).toContain(
+      'Red flagged, Round 2',
+    )
+    expect(getLeaderboardAltText(status('delayed'))).toContain('Delayed, Round')
+    expect(getLeaderboardRefreshInterval(status('delayed'))).toBe(60_000)
+  })
+  it('leaves the known ones as they were', () => {
+    expect(getLeaderboardAltText(status('live'))).toContain('Live, Round 2')
+    expect(getLeaderboardAltText(status('suspended'))).toContain('Suspended,')
+    expect(getLeaderboardRefreshInterval(status('final'))).toBe(false)
+    expect(getLeaderboardRefreshInterval(status('standings'))).toBe(false)
   })
 })

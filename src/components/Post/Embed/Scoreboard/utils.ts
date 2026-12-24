@@ -1,5 +1,17 @@
 import {AtUri} from '@atproto/syntax'
 
+import {
+  getEarlyEnd,
+  getGameNumberLabel,
+  getPlaceholder,
+  getSets,
+  getStatusReason,
+  getStatusWord,
+  getUnsetStart,
+  getWinner,
+  hasStarted,
+  isNewStatus,
+} from './gameState'
 import {isLeaderboardSnapshot} from './leaderboard'
 import {
   type Attachment,
@@ -103,7 +115,7 @@ export function isGame(v: unknown): v is Game {
 }
 
 export function isInProgress(status: string) {
-  return status === 'live' || status === 'halftime'
+  return status === 'live' || status === 'halftime' || status === 'interval'
 }
 
 /**
@@ -114,7 +126,16 @@ export function isInProgress(status: string) {
 export function getRefreshInterval(game: Game | undefined, now = Date.now()) {
   if (!game) return false
   if (isInProgress(game.status)) return 15_000
+  // Held up, or a word we don't know: not over, so keep looking. A suspended game goes on another day.
+  if (isNewStatus(game.status))
+    return game.status === 'suspended' ? 5 * 60_000 : 30_000
   if (game.status === 'scheduled') {
+    const unset = getUnsetStart(game)
+    if (unset) {
+      // Its startsAt is only a placeholder: check in now and then around its day.
+      const day = unset.day?.getTime() ?? NaN
+      return Math.abs(day - now) < 24 * 60 * 60_000 ? 5 * 60_000 : false
+    }
     const start = Date.parse(game.startsAt)
     if (Number.isNaN(start)) return false
     const untilStart = start - now
@@ -130,11 +151,22 @@ export function getRefreshInterval(game: Game | undefined, now = Date.now()) {
  * record, score and clock from the post's own snapshot.
  */
 export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
+  const {homeScoreDisplay, awayScoreDisplay} = snapshot
   return {
     ...game,
     status: snapshot.status,
-    home: {...game.home, score: snapshot.homeScore},
-    away: {...game.away, score: snapshot.awayScore},
+    home: {
+      ...game.home,
+      score: snapshot.homeScore,
+      scoreDisplay: homeScoreDisplay,
+    },
+    away: {
+      ...game.away,
+      score: snapshot.awayScore,
+      scoreDisplay: awayScoreDisplay,
+    },
+    // The sets of a tennis match are the post's own, not what came later.
+    stats: homeScoreDisplay && awayScoreDisplay ? game.stats : undefined,
     period: snapshot.period,
     clock: snapshot.clock,
     situation: snapshot.situation,
@@ -154,12 +186,17 @@ export function hasChangedSinceSnapshot(game: Game, snapshot: Snapshot) {
     game.away.score !== snapshot.awayScore ||
     (game.period?.label ?? game.period?.number) !==
       (snapshot.period?.label ?? snapshot.period?.number) ||
-    (game.clock ?? '') !== (snapshot.clock ?? '')
+    (game.clock ?? '') !== (snapshot.clock ?? '') ||
+    // Tennis: games won inside a set
+    (!!snapshot.homeScoreDisplay &&
+      game.home.scoreDisplay !== snapshot.homeScoreDisplay) ||
+    (!!snapshot.awayScoreDisplay &&
+      game.away.scoreDisplay !== snapshot.awayScoreDisplay)
   )
 }
 
 export function teamName(team: Competitor) {
-  return team.name || team.abbreviation || 'Team'
+  return getPlaceholder(team) || team.name || team.abbreviation || 'Team'
 }
 
 export function teamShortName(team: Competitor) {
@@ -191,14 +228,73 @@ const ROUNDS: Record<string, string> = {
   divisional: 'Divisional',
   conference: 'Conference Championship',
   superbowl: 'Super Bowl',
+  'first-four': 'First Four',
+  'round-of-128': 'Round of 128',
+  'round-of-64': 'Round of 64',
+  'round-of-32': 'Round of 32',
+  'round-of-16': 'Round of 16',
+  'third-place': 'Third place',
+  qualifying: 'Qualifying',
+  group: 'Group stage',
+}
+/** Rounds that only a tennis card names; other sports' cards never have. */
+const TENNIS_ROUNDS: Record<string, string> = {
+  quarterfinal: 'Quarterfinal',
+  semifinal: 'Semifinal',
+  final: 'Final',
 }
 
 export function getRoundLabel(game: Game) {
-  const round = game.round && ROUNDS[game.round]
+  const round =
+    game.round &&
+    (ROUNDS[game.round] ??
+      (game.sport === 'tennis' ? TENNIS_ROUNDS[game.round] : undefined))
   if (!round) return
   return game.round === 'conference' && game.conference
     ? `${game.conference} Championship`
     : round
+}
+
+/** The card's top line: "NFL", "MLB · Game 2", "ATP · Wimbledon 2026 · Final". */
+export function getHeading(game: Game) {
+  return [
+    game.league,
+    game.sport === 'tennis' && typeof game.title === 'string' && game.title,
+    getRoundLabel(game),
+    getGameNumberLabel(game),
+  ]
+    .filter(Boolean)
+    .join(' \u00b7 ')
+}
+
+/** Whether the card shows scores: not before a start, nor for a walkover. */
+export function showsScore(game: Game) {
+  if (isNewStatus(game.status) || getUnsetStart(game)) return hasStarted(game)
+  return game.status !== 'scheduled' && getEarlyEnd(game) !== 'walkover'
+}
+
+/** Tennis, while the source gives the points: "Tiebreak 4-2, Zverev serving". */
+function getTennisLabel(game: Game) {
+  const s = game.situation
+  if (!s || game.sport !== 'tennis') return
+  const server =
+    s.server === 'home'
+      ? game.home
+      : s.server === 'away'
+        ? game.away
+        : undefined
+  const points =
+    typeof s.homePoints === 'string' && typeof s.awayPoints === 'string'
+      ? `${s.homePoints}-${s.awayPoints}`
+      : ''
+  return (
+    [
+      [s.tiebreak === true && 'Tiebreak', points].filter(Boolean).join(' '),
+      server && `${teamName(server)} serving`,
+    ]
+      .filter(Boolean)
+      .join(', ') || undefined
+  )
 }
 
 function ordinal(n: number) {
@@ -211,6 +307,7 @@ function ordinal(n: number) {
 export function getSituationLabel(game: Game) {
   const s = game.situation
   if (!s || !isInProgress(game.status)) return
+  if (game.sport === 'tennis') return getTennisLabel(game)
   if (s.down != null) {
     const dist = s.distance === 0 ? 'Goal' : (s.distance ?? '')
     return [`${ordinal(s.down)} & ${dist}`, s.yardLine && `at ${s.yardLine}`]
@@ -338,11 +435,37 @@ export function getAltText(game: GameView) {
   }
   const out = ['Scoreboard.']
   const round = getRoundLabel(game)
-  const head = [game.league, game.season, round].filter(Boolean).join(', ')
+  const tennis = game.sport === 'tennis'
+  const head = [
+    game.league,
+    tennis ? game.title : game.season,
+    round,
+    getGameNumberLabel(game),
+  ]
+    .filter(Boolean)
+    .join(', ')
   if (head) out.push(`${head}.`)
-  out.push(`${team(a)} at ${team(h)}.`)
+  // In tennis the sides are only the first and the second one listed.
+  out.push(
+    tennis ? `${team(h)} against ${team(a)}.` : `${team(a)} at ${team(h)}.`,
+  )
+  const reason = getStatusReason(game)
+  const noDate = 'The new date isn\u2019t set.'
   switch (game.status) {
     case 'scheduled': {
+      const unset = getUnsetStart(game)
+      if (unset) {
+        out.push(
+          unset.day
+            ? `On ${unset.day.toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+              })}, the time isn\u2019t set.`
+            : 'The date isn\u2019t set.',
+        )
+        break
+      }
       const d = new Date(game.startsAt)
       out.push(
         Number.isNaN(d.getTime())
@@ -359,21 +482,36 @@ export function getAltText(game: GameView) {
       break
     }
     case 'postponed':
-      out.push('Postponed.')
+      out.push(reason ? `Postponed, ${reason}.` : 'Postponed.')
+      if (getUnsetStart(game)) out.push(noDate)
       break
     case 'canceled':
-      out.push('Canceled.')
+      out.push(reason ? `Canceled, ${reason}.` : 'Canceled.')
       break
     case 'halftime':
       out.push(`Halftime. ${score()}.`)
       break
     case 'final':
+      if (tennis) {
+        out.push(...getTennisResult(game))
+        break
+      }
       out.push(
         `Final${/OT/i.test(game.period?.label || '') ? ' in overtime' : ''}. ${score()}.`,
       )
       break
     default: {
-      out.push(`Live. ${score()}.`)
+      const stopped = isNewStatus(game.status)
+      const word = stopped ? getStatusWord(game) : 'Live'
+      const later =
+        game.status === 'suspended' ? ', to be finished another day' : ''
+      out.push(`${[word, reason].filter(Boolean).join(', ')}${later}.`)
+      if (stopped && !hasStarted(game)) {
+        const at = formatKickoff(game.startsAt)
+        if (at) out.push(`Not started yet, set for ${at}.`)
+        break
+      }
+      out.push(`${tennis ? getTennisScore(game) : score()}.`)
       const pn = periodName(game.period)
       const when = [
         pn && pn[0].toUpperCase() + pn.slice(1),
@@ -386,6 +524,8 @@ export function getAltText(game: GameView) {
         .filter(Boolean)
         .join(', ')
       if (when) out.push(`${when}.`)
+      const points = getTennisLabel(game)
+      if (points) out.push(`${points}.`)
       const s = game.situation || {}
       if (s.down != null) {
         const side =
@@ -467,6 +607,41 @@ export function getAltText(game: GameView) {
   if (game.venue) out.push(`${game.venue}.`)
   out.push(game.isSnapshot ? 'Score when posted.' : 'Live score.')
   return out.join(' ')
+}
+
+/** "6-7 (7-9), 7-6 (7-2), 6-3, 6-4": each set, `first` side first. */
+function getSetList(game: Game, first: 'home' | 'away' = 'home') {
+  const pair = (h: number, a: number) =>
+    first === 'home' ? `${h}-${a}` : `${a}-${h}`
+  return getSets(game)
+    .map(s =>
+      s.decider
+        ? `${pair(s.home, s.away)} in a match tiebreak`
+        : s.homeTiebreak != null && s.awayTiebreak != null
+          ? `${pair(s.home, s.away)} (${pair(s.homeTiebreak, s.awayTiebreak)})`
+          : pair(s.home, s.away),
+    )
+    .join(', ')
+}
+
+function getTennisScore(game: Game) {
+  const {home: h, away: a} = game
+  const sets = getSetList(game)
+  return `Sets: ${teamName(h)} ${h.score}, ${teamName(a)} ${a.score}${sets ? `. By set, ${teamName(h)} first: ${sets}` : ''}`
+}
+
+function getTennisResult(game: Game) {
+  const side = getWinner(game)
+  if (!side) return [`Final. ${getTennisScore(game)}.`]
+  const won = teamName(game[side])
+  const lost = teamName(game[side === 'home' ? 'away' : 'home'])
+  const early = getEarlyEnd(game)
+  if (early === 'walkover') return [`Walkover, won by ${won}.`]
+  const sets = getSetList(game, side)
+  return [
+    `Final. ${won} beat ${lost}${sets ? ` ${sets}` : ''}.`,
+    ...(early === 'retired' ? [`${lost} retired.`] : []),
+  ]
 }
 
 /** The last play while the game is live, or undefined. Records are unchecked JSON. */

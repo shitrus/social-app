@@ -10,7 +10,13 @@
  * by the card service's own rule. With no entry it shows the record alone.
  */
 
-import {type Game, type GameStatus, type Period, type Situation} from './types'
+import {
+  type Competitor,
+  type Game,
+  type GameStatus,
+  type Period,
+  type Situation,
+} from './types'
 import {getRefreshInterval, isInProgress} from './utils'
 
 const LIVE_ORIGIN = 'https://scores.professorbutts.com'
@@ -24,8 +30,9 @@ export const RECORD_POLL_WITH_LIVE = 60_000
 /** One game's newest state from the score bot, as the card service serves it. */
 export type LiveEntry = {
   status: GameStatus
-  home: {score: number}
-  away: {score: number}
+  /** scoreDisplay: the games of each set, for a tennis match. */
+  home: {score: number; scoreDisplay?: string}
+  away: {score: number; scoreDisplay?: string}
   period?: Period
   clock?: string
   situation?: Situation
@@ -42,6 +49,9 @@ const STATUSES = [
   'scheduled',
   'live',
   'halftime',
+  'interval',
+  'delayed',
+  'suspended',
   'final',
   'postponed',
   'canceled',
@@ -86,6 +96,13 @@ export function liveUrl(did: string, rkey: string) {
   return `${LIVE_ORIGIN}/live/${encodeURIComponent(did)}/${encodeURIComponent(rkey)}.json`
 }
 
+/** A side's score from the entry; the sets of a tennis match go with it. */
+function liveSide(team: Competitor, side: LiveEntry['home']): Competitor {
+  return typeof side.scoreDisplay === 'string'
+    ? {...team, score: side.score, scoreDisplay: side.scoreDisplay}
+    : {...team, score: side.score}
+}
+
 function livePeriod(p: Period | undefined): Period | undefined {
   if (!p || !Number.isInteger(p.number) || p.number < 0) return
   return typeof p.label === 'string' && p.label
@@ -112,8 +129,8 @@ export function mergeLive(
   return {
     ...game,
     status: entry.status,
-    home: {...game.home, score: entry.home.score},
-    away: {...game.away, score: entry.away.score},
+    home: liveSide(game.home, entry.home),
+    away: liveSide(game.away, entry.away),
     period: livePeriod(entry.period),
     clock:
       typeof entry.clock === 'string' && entry.clock ? entry.clock : undefined,

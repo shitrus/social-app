@@ -18,6 +18,19 @@ import {
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
+import {
+  getEarlyEnd,
+  getGameNumberLabel,
+  getPlaceholder,
+  getStatusReason,
+  getStatusWord,
+  getUnsetStart,
+  getUnsetStartText,
+  getWinner,
+  hasStarted,
+  isNewStatus,
+} from '#/components/Post/Embed/Scoreboard/gameState'
+import {SetScores} from '#/components/Post/Embed/Scoreboard/SetScores'
 import {Text} from '#/components/Typography'
 import {
   type PanelBoard,
@@ -55,7 +68,19 @@ const BOARD_LIMIT = 5
 const STANDINGS_AROUND = 3
 
 function isLive(g: {status: string}) {
-  return g.status === 'live' || g.status === 'halftime'
+  return (
+    g.status === 'live' || g.status === 'halftime' || g.status === 'interval'
+  )
+}
+
+/** On now, or held up and expected back the same day: worth asking for often. */
+function isOn(g: PanelGame) {
+  return isLive(g) || (g.status === 'delayed' && hasStarted(g))
+}
+
+function showsScore(g: PanelGame) {
+  if (isNewStatus(g.status) || getUnsetStart(g)) return hasStarted(g)
+  return g.status !== 'scheduled' && getEarlyEnd(g) !== 'walkover'
 }
 
 function startText(iso: string) {
@@ -72,9 +97,34 @@ function startText(iso: string) {
 function statusText(g: PanelGame) {
   if (g.status === 'halftime') return 'Half'
   if (g.status === 'live') return [g.period, g.clock].filter(Boolean).join(' ')
+  const early = getEarlyEnd(g)
+  if (early) return early === 'walkover' ? 'Walkover' : 'Final, retired'
   if (g.status === 'final') return g.period ? `Final/${g.period}` : 'Final'
-  if (g.status === 'scheduled') return startText(g.startsAt)
+  const unset = getUnsetStartText(g, {month: 'short', day: 'numeric'})
+  if (g.status === 'scheduled') return unset ?? startText(g.startsAt)
+  if (isNewStatus(g.status)) return getStatusWord(g)
   return g.status[0].toUpperCase() + g.status.slice(1)
+}
+
+/**
+ * A line under a game for what its row has no room for: "Game 2", why it
+ * stands still and where it stopped, or when it was to start.
+ */
+function noteText(g: PanelGame, others: PanelGame[]) {
+  const stopped = isNewStatus(g.status)
+  const unset = getUnsetStart(g)
+  return [
+    getGameNumberLabel(g, others),
+    stopped || g.status === 'postponed' ? getStatusReason(g) : undefined,
+    stopped && !hasStarted(g) ? `Was set for ${startText(g.startsAt)}` : '',
+    stopped && g.status !== 'interval'
+      ? [g.period, g.clock].filter(Boolean).join(' ')
+      : '',
+    g.status === 'suspended' ? 'To be finished another day' : '',
+    g.status === 'postponed' && unset ? getUnsetStartText(g) : '',
+  ]
+    .filter(Boolean)
+    .join(' \u00b7 ')
 }
 
 function SectionTitle({children}: {children: React.ReactNode}) {
@@ -114,21 +164,31 @@ function Logo({uri}: {uri?: string}) {
   return <TeamLogo uri={uri} size={LOGO} />
 }
 
-function SideRow({
-  side,
-  showScore,
-  winner,
-}: {
-  side: PanelSide
-  showScore: boolean
-  winner: boolean
-}) {
+function SideRow({game, at}: {game: PanelGame; at: 'away' | 'home'}) {
   const t = useTheme()
+  const side: PanelSide = game[at]
+  const showScore = showsScore(game)
+  const winner = getWinner(game) === at
+  const tennis = game.sport === 'tennis'
+  // A side that isn't known yet says what will fill it.
+  const waiting = getPlaceholder(side)
+  if (waiting) {
+    return (
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        <Logo />
+        <Text
+          numberOfLines={2}
+          style={[a.flex_1, a.text_sm, a.italic, t.atoms.text_contrast_medium]}>
+          {waiting}
+        </Text>
+      </View>
+    )
+  }
   return (
     <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-      <Logo uri={side.logoUrl} />
+      {tennis ? null : <Logo uri={side.logoUrl} />}
       <Text
-        numberOfLines={1}
+        numberOfLines={tennis ? 2 : 1}
         style={[a.flex_1, a.text_sm, winner && a.font_semi_bold]}>
         {side.rank ? (
           <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
@@ -137,6 +197,7 @@ function SideRow({
         ) : null}
         {side.name}
       </Text>
+      {tennis && showScore ? <SetScores game={game} side={at} small /> : null}
       {showScore && (
         <Text style={[a.text_sm, winner && a.font_semi_bold]}>
           {side.score}
@@ -147,7 +208,7 @@ function SideRow({
 }
 
 function ExpandedGame({game}: {game: PanelGame}) {
-  const live = isLive(game)
+  const live = isOn(game)
   const {data, isError, isLoading} = usePanelGame(game.rkey, live)
   return (
     <View style={[a.gap_sm]}>
@@ -184,7 +245,7 @@ function SpoilerEye({game}: {game: PanelGame}) {
   if (!hasSession || !subscribed || settings.mode === 'off') return null
   const uri = gameUri(game.rkey)
   const teams = [game.away, game.home]
-    .filter(s => s?.abbreviation)
+    .filter(s => s?.abbreviation && !getPlaceholder(s))
     .map(s => teamKey(game.league, s.abbreviation as string))
   const favs = favoriteKeys(favorites)
   const covered = isGameCovered(uri, teams, settings, favs)
@@ -212,13 +273,22 @@ function SpoilerEye({game}: {game: PanelGame}) {
   )
 }
 
-function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
+function GameRow({
+  game,
+  tag,
+  others = [],
+}: {
+  game: PanelGame
+  tag?: string
+  /** The list it is in: the first game of a doubleheader says so only next to the second. */
+  others?: PanelGame[]
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const [expanded, setExpanded] = useState(false)
   const live = isLive(game)
-  const showScore = game.status !== 'scheduled'
-  const final = game.status === 'final'
+  const note = noteText(game, others)
+  const wide = !!getUnsetStart(game) || isNewStatus(game.status)
   return (
     <View style={[a.gap_xs]}>
       <Pressable
@@ -227,19 +297,12 @@ function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
         onPress={() => setExpanded(v => !v)}
         style={[a.flex_row, a.align_center, a.gap_sm, {paddingVertical: 2}]}>
         <View style={[a.flex_1, a.gap_2xs]}>
-          <SideRow
-            side={game.away}
-            showScore={showScore}
-            winner={final && game.away.score > game.home.score}
-          />
-          <SideRow
-            side={game.home}
-            showScore={showScore}
-            winner={final && game.home.score > game.away.score}
-          />
+          {/* In tennis the first player listed comes first. */}
+          <SideRow game={game} at={game.sport === 'tennis' ? 'home' : 'away'} />
+          <SideRow game={game} at={game.sport === 'tennis' ? 'away' : 'home'} />
         </View>
         <SpoilerEye game={game} />
-        <View style={[{width: 64}, a.align_end]}>
+        <View style={[{width: wide ? 76 : 64}, a.align_end]}>
           {tag ? (
             <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>{tag}</Text>
           ) : null}
@@ -250,15 +313,20 @@ function GameRow({game, tag}: {game: PanelGame; tag?: string}) {
               a.text_right,
               live
                 ? [a.font_semi_bold, {color: t.palette.negative_500}]
-                : t.atoms.text_contrast_medium,
+                : isNewStatus(game.status)
+                  ? a.font_semi_bold
+                  : t.atoms.text_contrast_medium,
             ]}>
             {statusText(game)}
           </Text>
         </View>
       </Pressable>
+      {note ? (
+        <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>{note}</Text>
+      ) : null}
       <WatchersRow
         uri={gameUri(game.rkey)}
-        live={live}
+        live={isOn(game)}
         enabled={game.status !== 'scheduled'}
       />
       {expanded && <ExpandedGame game={game} />}
@@ -410,7 +478,7 @@ export function AddTeam({favorites}: {favorites: FavoriteTeam[]}) {
       for (const g of games) {
         if (g.kind !== 'game') continue
         for (const s of [g.away, g.home]) {
-          if (!s?.abbreviation || !s.name) continue
+          if (!s?.abbreviation || !s.name || getPlaceholder(s)) continue
           const key = `${g.league}:${s.abbreviation}`
           if (seen.has(key)) continue
           const c = {
@@ -523,7 +591,8 @@ function GameGroups({games}: {games: PanelGame[]}) {
               folded={folded}
               count={list.length}
             />
-            {!folded && list.map(g => <GameRow key={g.rkey} game={g} />)}
+            {!folded &&
+              list.map(g => <GameRow key={g.rkey} game={g} others={games} />)}
           </View>
         )
       })}

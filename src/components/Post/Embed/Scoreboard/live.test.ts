@@ -108,6 +108,26 @@ describe('mergeLive', () => {
     expect(merged.lastPlay).toBeUndefined()
   })
 
+  it('takes a stop, and the sets of a tennis match', () => {
+    for (const status of ['delayed', 'suspended', 'interval']) {
+      expect(isLiveEntry({...entry, status})).toBe(true)
+      expect(mergeLive(game, {...entry, status}).status).toBe(status)
+    }
+    const merged = mergeLive(game, {
+      ...entry,
+      home: {score: 1, scoreDisplay: '6 3'},
+      away: {score: 0, scoreDisplay: '4 2'},
+    })
+    expect(merged.home).toEqual({
+      ...game.home,
+      score: 1,
+      scoreDisplay: '6 3',
+    })
+    // an entry without them leaves the record's
+    const kept = {...game, home: {...game.home, scoreDisplay: '6'}}
+    expect(mergeLive(kept, entry).home.scoreDisplay).toBe('6')
+  })
+
   it('skips fields of the wrong type', () => {
     const merged = mergeLive(game, {
       ...entry,
@@ -152,7 +172,7 @@ describe('isLiveEntry', () => {
       null,
       'live',
       [entry],
-      {...entry, status: 'delayed'},
+      {...entry, status: 'odd-word'},
       {...entry, status: undefined},
       {...entry, home: {score: -3}},
       {...entry, away: {score: 1.5}},

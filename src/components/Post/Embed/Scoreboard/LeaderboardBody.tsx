@@ -4,6 +4,7 @@ import {useLingui} from '@lingui/react/macro'
 import {atoms as a, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
 import {LeagueLogo} from '#/features/sports/leagueLogos'
+import {getStatusWord} from './gameState'
 import {
   formatNext,
   getEntrantDetail,
@@ -13,6 +14,7 @@ import {
   getProgressLabel,
   isHighlighted,
   isLeaderboardLive,
+  isUnknownWord,
   pickRows,
 } from './leaderboard'
 import {type Entrant, type LeaderboardView} from './types'
@@ -121,7 +123,9 @@ function LeaderboardPill({board}: {board: LeaderboardView}) {
       label = l`CANCELED`
       break
     default:
-      label = formatKickoff(board.startsAt) ?? l`SCHEDULED`
+      label = isUnknownWord(board.status)
+        ? getStatusWord(board).toUpperCase()
+        : (formatKickoff(board.startsAt) ?? l`SCHEDULED`)
   }
   return (
     <View
