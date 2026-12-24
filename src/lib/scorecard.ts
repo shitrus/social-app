@@ -7,7 +7,9 @@
  */
 
 import {type Client} from '@atproto/lex'
+import {t} from '@lingui/core/macro'
 
+import {cleanError, isNetworkError} from '#/lib/strings/errors'
 import {com} from '#/lexicons'
 
 export const SCORECARD_API = '/scorecard-api'
@@ -19,8 +21,7 @@ const CARD_HOST = 'scores.professorbutts.com'
 export type ScorecardAuth = {client: Client; did: string}
 const SCORECARD_LXM = 'com.professorbutts.sports.composer'
 let cachedToken:
-  | {did: string; aud: string; token: string; until: number}
-  | undefined
+  {did: string; aud: string; token: string; until: number} | undefined
 
 /**
  * A short-lived token from the user's own PDS that proves to the score bot which
@@ -136,19 +137,10 @@ export async function scorecardCall<T>(
       ...authHeaders,
     },
   })
-  const ct = res.headers.get('content-type') || ''
-  if (!ct.includes('application/json')) {
-    // Tinyauth's login page, or the app's own HTML when the proxy isn't set up.
-    throw new Error(
-      res.ok
-        ? 'The scorecard service is not reachable from this site.'
-        : `Scorecard service error ${res.status}`,
-    )
-  }
-  const body = (await res.json()) as T & {error?: string}
-  if (!res.ok)
-    throw new Error(body.error || `Scorecard service error ${res.status}`)
-  return body
+  // Tinyauth's login page and the app's own HTML (no proxy set up) come as 200
+  const isJson = res.headers.get('content-type')?.includes('application/json')
+  if (!res.ok || !isJson) throw serviceError(res.status)
+  return (await res.json()) as T
 }
 
 export function searchScorecards(
@@ -230,9 +222,31 @@ export function parseScorecardUrl(
 const isObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object'
 
-/** Error text for display. */
+/** An error whose message is already a sentence for people. */
+class ServiceError extends Error {}
+
+/** The error for a failed answer of the scorecard service or sports index. */
+export function serviceError(status: number) {
+  switch (status) {
+    case 401:
+      return new ServiceError(t`Sign in to use this.`)
+    case 429:
+      return new ServiceError(t`Too many searches. Try again in a minute.`)
+    default:
+      return new ServiceError(
+        t`The server appears to be experiencing issues. Please try again in a few moments.`,
+      )
+  }
+}
+
+/** Any error as a sentence for people. */
 export function errorText(e: unknown) {
-  return e instanceof Error ? e.message : String(e)
+  if (e instanceof ServiceError) return e.message
+  // What cleanError() doesn't know comes back as it went in, with the mark
+  const text = cleanError(isNetworkError(e) ? e : `#${String(e)}`)
+  return text.startsWith('#')
+    ? t`Something went wrong. Please try again.`
+    : text
 }
 
 export function isScorecardAttachment(v: unknown): v is ScorecardAttachment {
