@@ -70,7 +70,6 @@ import {mimeToExt} from '#/lib/media/video/util'
 import {mergeRefs} from '#/lib/merge-refs'
 import {useCallOnce} from '#/lib/once'
 import {type NavigationProp} from '#/lib/routes/types'
-import {parseScorecardUrl, prepareScorecard} from '#/lib/scorecard'
 import {cleanError} from '#/lib/strings/errors'
 import {isInvalidHandle} from '#/lib/strings/handles'
 import {colors} from '#/lib/styles'
@@ -114,6 +113,10 @@ import {LabelsBtn} from '#/view/com/composer/labels/LabelsBtn'
 import {Gallery} from '#/view/com/composer/photos/Gallery'
 import {OpenCameraBtn} from '#/view/com/composer/photos/OpenCameraBtn'
 import {SelectGifBtn} from '#/view/com/composer/photos/SelectGifBtn'
+import {
+  getPendingCardLink,
+  ScorecardLink,
+} from '#/view/com/composer/scorecard/ScorecardLink'
 import {ScorecardPreview} from '#/view/com/composer/scorecard/ScorecardPreview'
 import {SelectScorecardBtn} from '#/view/com/composer/scorecard/SelectScorecardBtn'
 import {SuggestedLanguage} from '#/view/com/composer/select-language/SuggestedLanguage'
@@ -1071,10 +1074,15 @@ export const ComposePost = ({
   // Only a thread's first post can have a poll
   const hasPollEnded = useHasPollEndPassed(thread.posts[0].poll?.end)
 
+  const isCardPending = thread.posts.some(post =>
+    getPendingCardLink(post.embed, !!post.poll),
+  )
+
   const canPost =
     !missingAltError &&
     !hasUnavailableChatInvite &&
     !hasPollEnded &&
+    !isCardPending &&
     thread.posts.some(post => !isEmptyPost(post)) &&
     thread.posts.every(
       post =>
@@ -1445,12 +1453,12 @@ export const ComposePost = ({
       }
       if (erroredVideos > 0) {
         setPublishOnUpload(false)
-      } else if (uploadingVideos === 0) {
+      } else if (uploadingVideos === 0 && !isCardPending) {
         setPublishOnUpload(false)
         void onPressPublish()
       }
     }
-  }, [thread.posts, onPressPublish, publishOnUpload])
+  }, [thread.posts, onPressPublish, publishOnUpload, isCardPending])
 
   // TODO: It might make more sense to display this error per-post.
   // Right now we're just displaying the first one.
@@ -1793,7 +1801,6 @@ let ComposerPost = memo(function ComposerPost({
 }) {
   const {currentAccount} = useSession()
   const currentDid = currentAccount!.did
-  const pdsClient = usePdsClient()
   const inputRef = useRef<TextInputRef>(null)
   const {t: l} = useLingui()
   const {data: currentProfile} = useProfileQuery({did: currentDid})
@@ -1834,24 +1841,11 @@ let ComposerPost = memo(function ComposerPost({
       : 0
   const onImageAdd = useAddImagesWithCap(postImagesCount, dispatchPost)
 
-  const hasScorecard = !!post.embed.scorecard
-  const canTakeScorecard = !post.embed.media && !post.embed.quote && !post.poll
   const onNewLink = useCallback(
     (uri: string) => {
-      const card = IS_WEB ? parseScorecardUrl(uri) : undefined
-      if (card && !hasScorecard && canTakeScorecard) {
-        prepareScorecard(card, {client: pdsClient, did: currentDid}).then(
-          scorecard => dispatchPost({type: 'embed_add_scorecard', scorecard}),
-          e => {
-            logger.warn('composer: scorecard link', {safeMessage: String(e)})
-            dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
-          },
-        )
-        return
-      }
       dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
     },
-    [dispatchPost, hasScorecard, canTakeScorecard, pdsClient, currentDid],
+    [dispatchPost],
   )
 
   const onPhotoPasted = useCallback(
@@ -2202,6 +2196,7 @@ function ComposerEmbeds({
   hasPoll?: boolean
 }) {
   const video = embed.media?.type === 'video' ? embed.media.video : null
+  const pendingCardLink = getPendingCardLink(embed, hasPoll)
   return (
     <>
       {(embed.media?.type === 'images' || embed.media?.type === 'gallery') && (
@@ -2232,7 +2227,15 @@ function ComposerEmbeds({
         />
       )}
 
-      {!embed.media && !embed.scorecard && embed.link && (
+      {pendingCardLink && (
+        <ScorecardLink
+          key={pendingCardLink}
+          uri={pendingCardLink}
+          dispatch={dispatch}
+        />
+      )}
+
+      {!embed.media && !embed.scorecard && !pendingCardLink && embed.link && (
         <View style={[a.relative, a.mt_lg]} key={embed.link.uri}>
           <ExternalEmbedLink
             uri={embed.link.uri}
@@ -2332,7 +2335,7 @@ function ComposerPills({
     media?.type === 'gallery' ||
     media?.type === 'gif' ||
     media?.type === 'video'
-  const hasLink = !!post.embed.link
+  const hasLink = !!post.embed.link || !!post.embed.scorecard
 
   // Don't render anything if no pills are going to be displayed
   if (isReply && !hasMedia && !hasLink) {

@@ -169,6 +169,16 @@ async function postDraftToServerPost(
     ]
   }
 
+  // A scorecard is saved as its link, which becomes the scorecard again
+  if (post.embed.scorecard) {
+    draftPost.embedExternals = [
+      {
+        $type: 'app.bsky.draft.defs#draftEmbedExternal',
+        uri: post.embed.scorecard.external.uri as UriString,
+      },
+    ]
+  }
+
   return draftPost
 }
 
