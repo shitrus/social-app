@@ -3,8 +3,9 @@
  * the words people see. This is for what the records of December 2026 can say
  * on top of the older ones: the start isn't set (startTimeTbd, startDay), a
  * side isn't known (placeholder), which game of a doubleheader (gameNumber),
- * delayed, suspended, interval, a status word nobody told us about, and tennis
- * sets. A record with none of that reads as it always did.
+ * delayed, suspended, interval, a status word nobody told us about, when play
+ * goes on (resumesAt), and tennis sets. A record with none of that reads as it
+ * always did.
  *
  * Shared by the post embed and the Sports panel. Records are unchecked JSON,
  * so every field is looked at before it is used.
@@ -42,6 +43,7 @@ export type GameState = {
   startDay?: string
   gameNumber?: number
   statusReason?: string
+  resumesAt?: string
   /** An object on the record, its label in the panel's list. */
   period?: {number?: number; label?: string} | string
   result?: GameResult
@@ -277,6 +279,38 @@ export function hasMissedStart(game: GameState) {
   return (
     isNewStatus(game.status) && !hasStarted(game) && game.startTimeTbd !== true
   )
+}
+
+/**
+ * When a game that is held up is expected to begin or go on, in the viewer's
+ * time: "back at 8:15 PM", with the day when that isn't today. Not once that
+ * time has passed.
+ */
+export function getResumeText(game: GameState, now = Date.now()) {
+  const at = Date.parse(isNewStatus(game.status) ? (game.resumesAt ?? '') : '')
+  if (!(at > now)) return
+  const d = new Date(at)
+  const time = {hour: 'numeric', minute: '2-digit'} as const
+  return `${hasStarted(game) ? 'back' : 'now expected'} ${
+    d.toDateString() === new Date(now).toDateString()
+      ? `at ${d.toLocaleTimeString(undefined, time)}`
+      : d.toLocaleString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          ...time,
+        })
+  }`
+}
+
+/**
+ * The sides in the order they are listed: away over home, but soccer has the
+ * home team first (the card service's rule), and tennis the first player named.
+ */
+export function getSides(game: Pick<GameState, 'sport'>) {
+  return game.sport === 'soccer' || game.sport === 'tennis'
+    ? (['home', 'away'] as const)
+    : (['away', 'home'] as const)
 }
 
 /**

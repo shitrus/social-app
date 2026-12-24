@@ -4,6 +4,8 @@ import {
   type Leaderboard,
   type LeaderboardSnapshot,
   type LeaderboardView,
+  type NextSession,
+  type Phase,
   type Progress,
   type Standings,
 } from './types'
@@ -52,6 +54,43 @@ export function standingsToLeaderboard(s: Standings): Leaderboard {
   }
 }
 
+/** The bot writes a table only when somebody asks for it: one this old isn't current. */
+const TABLE_MAX_AGE = 7 * 24 * 60 * 60_000
+
+/** The day a table is from, when it is too old to be called current. */
+export function getTableDate(board: Leaderboard, now = Date.now()) {
+  const at = Date.parse(board.updatedAt)
+  return board.status === 'standings' && now - at > TABLE_MAX_AGE
+    ? new Date(at)
+    : undefined
+}
+
+/** "Nov 6", with the year when it isn't this one. */
+export function formatTableDate(
+  d: Date,
+  month: 'short' | 'long' = 'short',
+  now = Date.now(),
+) {
+  const isThisYear = d.getFullYear() === new Date(now).getFullYear()
+  return d.toLocaleDateString(month === 'long' ? 'en-US' : undefined, {
+    month,
+    day: 'numeric',
+    year: isThisYear ? undefined : 'numeric',
+  })
+}
+
+/** The next session that changes a table, while that is still to come. */
+export function getNext(
+  board: Leaderboard,
+  now = Date.now(),
+): NextSession | undefined {
+  const {next} = board
+  const isToCome = next?.startsAt
+    ? Date.parse(next.startsAt) > now
+    : !getTableDate(board, now)
+  return isToCome ? next : undefined
+}
+
 /** "Sao Paulo GP FP1, Fri, Nov 6, 10:30 AM" */
 export function formatNext(next: {name: string; startsAt?: string}) {
   const d = next.startsAt ? new Date(next.startsAt) : undefined
@@ -86,6 +125,17 @@ export function isLeaderboardLive(status: string) {
   return status === 'live' || status === 'suspended'
 }
 
+/** What the words around a board may say, as getPhase for a game. */
+export function getBoardPhase({status, progress}: Leaderboard): Phase {
+  if (status === 'live') return 'live'
+  if (status === 'final') return 'final'
+  if (status === 'scheduled') return 'waiting'
+  if (status !== 'postponed' && status !== 'canceled') return 'held'
+  // Called off, before it began or after.
+  if (progress?.lap || progress?.round) return 'stopped'
+  return status === 'canceled' ? 'off' : 'waiting'
+}
+
 /** Live events refresh every 30s; events about to start check every minute. */
 export function getLeaderboardRefreshInterval(
   board: Leaderboard | undefined,
@@ -109,7 +159,11 @@ export function applyLeaderboardSnapshot(
     ...board,
     status: snapshot.status,
     standings: snapshot.standings,
-    progress: snapshot.progress ?? board.progress,
+    // The session is the record's own, everything else in it is of today.
+    progress: {session: board.progress?.session, ...snapshot.progress},
+    // These two lines are about the newest table, not about this one.
+    afterEvent: undefined,
+    next: undefined,
     isSnapshot: true,
   }
 }
@@ -128,8 +182,9 @@ export function hasLeaderboardChanged(
   snapshot: LeaderboardSnapshot,
 ) {
   if (board.status !== snapshot.status) return true
-  if (getProgressLabel(board.progress) !== getProgressLabel(snapshot.progress))
-    return true
+  const where = (p?: Progress) =>
+    getProgressLabel(p && {...p, session: undefined})
+  if (where(board.progress) !== where(snapshot.progress)) return true
   for (let i = 0; i < 3; i++) {
     if (!sameEntrant(board.standings[i], snapshot.standings[i])) return true
   }
@@ -139,6 +194,26 @@ export function hasLeaderboardChanged(
 export function isHighlighted(entrant: Entrant, highlight: string[]) {
   const name = entrant.name.toLowerCase()
   return highlight.some(h => h.toLowerCase() === name)
+}
+
+/**
+ * The highlighted names as a table has them now. A post keeps the names of its
+ * day ("Freiburg"); where the table says "SC Freiburg" today, the short code is
+ * the same in both.
+ */
+export function matchHighlight(
+  board: Leaderboard,
+  highlight: string[],
+  posted: Entrant[],
+) {
+  // Only a table's short codes stand for one team: two golfers can share "C. Smith".
+  if (board.status !== 'standings') return highlight
+  return highlight.map(name => {
+    if (board.standings.some(e => isHighlighted(e, [name]))) return name
+    const code = posted.find(e => isHighlighted(e, [name]))?.shortName
+    const same = code ? board.standings.filter(e => e.shortName === code) : []
+    return same.length === 1 ? same[0].name : name
+  })
 }
 
 export type Row = {
@@ -188,13 +263,26 @@ export function formatToPar(n: number) {
   return n > 0 ? `+${n}` : `${n}`
 }
 
+/**
+ * A soccer table has the games as its score ("P14 W10 D1 L3") and the points
+ * at the end of its detail ("GD +16 · 31 pts"), but it is the points that count.
+ */
+function isSoccerRow(e: Entrant) {
+  return e.points != null && /^P\d+ W\d/.test(e.score ?? '')
+}
+
 /** Main figure for a row: golf to-par, a race gap, or points. */
 export function getEntrantScore(e: Entrant) {
+  if (isSoccerRow(e)) return `${e.points} pts`
   return e.score ?? (e.toPar != null ? formatToPar(e.toPar) : undefined)
 }
 
 /** Secondary figure for a row, e.g. "Thru 14" or "72 laps". */
 export function getEntrantDetail(e: Entrant) {
+  if (isSoccerRow(e)) {
+    const difference = e.detail?.replace(/( \u00b7 )?\d+ pts$/, '')
+    return [e.score, difference].filter(Boolean).join(' \u00b7 ')
+  }
   if (e.detail) return e.detail
   if (e.thru) return e.thru === 'F' ? 'F' : `Thru ${e.thru}`
   if (e.laps != null) return `${e.laps} laps`
@@ -218,16 +306,35 @@ const SESSIONS: Record<string, string> = {
   practice: 'Practice',
   qualifying: 'Qualifying',
   sprint: 'Sprint',
+  race: 'Race',
 }
 
-export function getProgressLabel(p?: Progress) {
-  if (!p) return undefined
+/** Which session of a race weekend it is, "Practice 2" by its record's key. */
+export function getSession(p?: Progress, rkey?: string) {
+  const practice = /-fp(\d)$/.exec(rkey ?? '')
+  if (practice) return `Practice ${practice[1]}`
+  return p?.session ? SESSIONS[p.session] : undefined
+}
+
+/** A race that hasn't begun lists its drivers as they will start. */
+export function isStartingGrid(board: Leaderboard) {
+  const session = board.progress?.session ?? 'race'
+  return (
+    board.sport === 'motorsport' &&
+    board.status === 'scheduled' &&
+    board.standings.length > 0 &&
+    (session === 'race' || session === 'sprint')
+  )
+}
+
+export function getProgressLabel(p?: Progress, rkey?: string) {
+  if (!p) return getSession(p, rkey)
   const parts: (string | undefined)[] = []
   if (p.round != null) {
     parts.push(p.playoff ? 'Playoff' : `Round ${p.round}`)
     if (p.cutLine) parts.push(`Cut ${p.cutLine}`)
   }
-  if (p.session && SESSIONS[p.session]) parts.push(SESSIONS[p.session])
+  parts.push(getSession(p, rkey))
   if (p.stage != null) parts.push(`Stage ${p.stage}`)
   if (p.lap != null) {
     parts.push(p.totalLaps ? `Lap ${p.lap}/${p.totalLaps}` : `Lap ${p.lap}`)
@@ -286,9 +393,12 @@ export function getLeaderboardAltText(
                 ? 'Canceled'
                 : isUnknownWord(board.status)
                   ? getStatusWord(board)
-                  : 'Live'
-  const progress = getProgressLabel(board.progress)
-  out.push(`${[status, progress].filter(Boolean).join(', ')}.`)
+                  : // What a post kept isn't live any more.
+                    !board.isSnapshot && 'Live'
+  const progress = getProgressLabel(board.progress, board.rkey)
+  const state = [status, progress].filter(Boolean).join(', ')
+  if (state) out.push(`${state}.`)
+  if (isStartingGrid(board)) out.push('Starting grid.')
   const rows = pickRows(board.standings, highlight)
   rows.forEach(({entrant: e, position, member}) => {
     const bits = [
@@ -303,15 +413,26 @@ export function getLeaderboardAltText(
     out.push(`${bits.join(', ')}.`)
   })
   if (board.venue) out.push(`${board.venue}.`)
-  out.push(
-    board.isSnapshot
-      ? 'Standings when posted.'
-      : board.status === 'standings'
-        ? 'Current standings.'
-        : 'Live standings.',
-  )
-  if (board.next) {
-    out.push(`Next update: ${formatNext(board.next)}.`)
+  const tableDate = getTableDate(board)
+  const phase = getBoardPhase(board)
+  if (board.isSnapshot) {
+    out.push(
+      phase === 'waiting'
+        ? 'Not started when posted.'
+        : 'Standings when posted.',
+    )
+  } else if (tableDate) {
+    out.push(`Standings on ${formatTableDate(tableDate, 'long')}.`)
+  } else if (board.status === 'standings') {
+    out.push('Current standings.')
+  } else if (phase === 'live') {
+    out.push('Live standings.')
+  } else if (phase === 'final') {
+    out.push('Final results.')
+  } else if (phase === 'held') {
+    out.push('Standings so far.')
   }
+  const next = getNext(board)
+  if (next) out.push(`Next update: ${formatNext(next)}.`)
   return out.join(' ')
 }

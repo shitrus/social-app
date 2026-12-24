@@ -16,8 +16,9 @@ import {
   type GameStatus,
   type Period,
   type Situation,
+  type Snapshot,
 } from './types'
-import {getRefreshInterval, isInProgress} from './utils'
+import {getRefreshInterval, isInProgress, laySnapshot} from './utils'
 
 const LIVE_ORIGIN = 'https://scores.professorbutts.com'
 /** An older entry isn't live; the card service answers 404 for it too. */
@@ -37,8 +38,9 @@ export type LiveEntry = {
   clock?: string
   situation?: Situation
   lastPlay?: string
-  /** Why it stands still, e.g. 'Rain'. */
+  /** Why it stands still, e.g. 'Rain', and when it is expected to go on. */
   statusReason?: string
+  resumesAt?: string
   /** Stats blocks that change with it: the line score of a tennis match. */
   stats?: unknown
   /** When the bot saw this state. */
@@ -129,8 +131,8 @@ function livePeriod(p: Period | undefined): Period | undefined {
  * (scoreboard live.js overlay): status, both scores, period, clock, situation,
  * last play and updatedAt come from the entry, everything else from the
  * record, and what the entry lacks is dropped (there is no clock at halftime).
- * Why a game stands still goes with the state it came with, and an entry can
- * bring the sets of a tennis match.
+ * Why a game stands still, and until when, goes with the state it came with,
+ * and an entry can bring the sets of a tennis match.
  * The record comes back as it is when the entry is missing, unusable, over two
  * minutes old or not newer than the record, or once the record says the game
  * is over.
@@ -142,6 +144,12 @@ export function mergeLive(
   if (!isLiveEntry(entry) || entry.ageMs > LIVE_MAX_AGE) return game
   if (isGameOver(game.status)) return game
   if (!(Date.parse(entry.updatedAt) > Date.parse(game.updatedAt))) return game
+  const stop = (key: 'statusReason' | 'resumesAt') =>
+    typeof entry[key] === 'string' && entry[key]
+      ? entry[key]
+      : entry.status === game.status
+        ? game[key]
+        : undefined
   return {
     ...game,
     status: entry.status,
@@ -155,15 +163,23 @@ export function mergeLive(
       typeof entry.lastPlay === 'string' && entry.lastPlay
         ? entry.lastPlay
         : undefined,
-    statusReason:
-      typeof entry.statusReason === 'string' && entry.statusReason
-        ? entry.statusReason
-        : entry.status === game.status
-          ? game.statusReason
-          : undefined,
+    statusReason: stop('statusReason'),
+    resumesAt: stop('resumesAt'),
     stats: liveStats(game, entry),
     updatedAt: entry.updatedAt,
   }
+}
+
+/**
+ * The game with the state of a post laid over it when that is the newer one:
+ * the bot doesn't write a record for every change, so the record can still be
+ * behind a post just made. A record that says the game is over always stands.
+ */
+export function mergePost(game: Game, snapshot: Snapshot): Game {
+  return !isGameOver(game.status) &&
+    Date.parse(game.updatedAt) < Date.parse(snapshot.capturedAt)
+    ? laySnapshot(game, snapshot)
+    : game
 }
 
 /** How often to ask for the live state: until it says the game is over. */

@@ -1,12 +1,15 @@
 import {AtUri} from '@atproto/syntax'
 
+import {contrastRatio} from '#/alf/util/colorGeneration'
 import {
   getDecision,
   getEarlyEnd,
   getGameNumberLabel,
   getNoResult,
   getPlaceholder,
+  getResumeText,
   getSets,
+  getSides,
   getStatusReason,
   getStatusWord,
   getUnsetStart,
@@ -25,6 +28,7 @@ import {
   LEADERBOARD_COLLECTION,
   LEGACY_ATTACHMENT_FIELD,
   type Period,
+  type Phase,
   SCOREBOARD_FIELD,
   type Snapshot,
   STANDINGS_COLLECTION,
@@ -32,6 +36,11 @@ import {
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+/** Text out of a record, or none. */
+function getText(v: unknown) {
+  return typeof v === 'string' ? v.trim() : ''
 }
 
 function isScore(v: unknown): v is number {
@@ -149,12 +158,10 @@ export function getRefreshInterval(game: Game | undefined, now = Date.now()) {
   return false
 }
 
-/**
- * The game as it was when the post was made: teams and colors from the live
- * record, score and clock from the post's own snapshot.
- */
-export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
+/** The state a post kept, laid over the record: score, clock and all that came with them. */
+export function laySnapshot(game: Game, snapshot: Snapshot): Game {
   const {homeScoreDisplay, awayScoreDisplay} = snapshot
+  const isSameStatus = game.status === snapshot.status
   return {
     ...game,
     status: snapshot.status,
@@ -171,12 +178,32 @@ export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
     // The sets of a tennis match are the post's own, not what came later.
     stats: homeScoreDisplay && awayScoreDisplay ? game.stats : undefined,
     // Why it stands still now says nothing about that moment.
-    statusReason:
-      game.status === snapshot.status ? game.statusReason : undefined,
+    statusReason: isSameStatus ? game.statusReason : undefined,
+    resumesAt: isSameStatus ? game.resumesAt : undefined,
     period: snapshot.period,
     clock: snapshot.clock,
     situation: snapshot.situation,
     lastPlay: snapshot.lastPlay,
+  }
+}
+
+/**
+ * The game as it was when the post was made: teams and colors from the live
+ * record, score and clock from the post's own snapshot. What the record got to
+ * know since then stays out: it would tell how the game went.
+ */
+export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
+  const posted = laySnapshot(game, snapshot)
+  // This game is in the win-loss records by now.
+  const then = {record: undefined, winner: undefined}
+  return {
+    ...posted,
+    home: {...posted.home, ...then},
+    away: {...posted.away, ...then},
+    // So it is in the score over two legs: "Semifinals · Agg 3-2".
+    season: getText(game.season).replace(/ \u00b7 Agg .*$/, ''),
+    result: undefined,
+    resumesAt: undefined,
     isSnapshot: true,
   }
 }
@@ -225,8 +252,13 @@ export function getLogoUri(
 }
 
 /** Accepts only plain `#rrggbb` colors from the record. */
-export function getTeamColor(team: Competitor): string | undefined {
+export function getTeamColor(team: {color?: string}): string | undefined {
   if (team.color && /^#[0-9a-fA-F]{6}$/.test(team.color)) return team.color
+}
+
+/** Whether a color is lost on another: black or navy on black, white on white. */
+export function isColorLost(color: string, background: string) {
+  return (contrastRatio(color, background) ?? 1) < 1.5
 }
 
 const ROUNDS: Record<string, string> = {
@@ -261,29 +293,69 @@ export function getRoundLabel(game: Game) {
     : round
 }
 
-/** A tennis match is known by its tournament: "Wimbledon 2026". */
-function getTournament(game: Game) {
-  return game.sport === 'tennis' && typeof game.title === 'string'
-    ? game.title
-    : undefined
+/**
+ * Which bowl, playoff round, tournament or named game it is, by the record's
+ * title in the card service's words: "Frisco Bowl", or "CFP Quarterfinal" and
+ * "Rose Bowl". A soccer title is a note that can hold the result ("Arsenal
+ * advance 4-2 on penalties"); there the season names the round.
+ */
+function getEventNames(game: Game) {
+  if (game.sport === 'soccer') {
+    const season = getText(game.season)
+    return /^\D/.test(season) ? [season] : []
+  }
+  const title = getText(game.title).replace(/\s+presented by .*$/i, '')
+  // "Flex Game: 1/9 or 1/10" is about its day.
+  if (!title || /\d\/\d+ or \d+\/\d/.test(title)) return []
+  const cfp =
+    /^College Football Playoff (.+?)(?: Game)?(?: at the (.+))?$/i.exec(title)
+  return cfp ? [`CFP ${cfp[1]}`, ...(cfp[2] ? [cfp[2]] : [])] : [title]
 }
 
-/** The card's top line: "NFL", "MLB · Game 2", "ATP · Wimbledon 2026 · Final". */
+/** What a game is called besides its league. */
+function getNames(game: Game) {
+  const names = getEventNames(game)
+  const said = ` ${names.join(' ')} `.toLowerCase()
+  const round = getRoundLabel(game)
+  const number = getGameNumberLabel(game)
+  // "AFC Wild Card Playoffs" and "World Series - Game 3" say it themselves.
+  if (round && !said.includes(` ${round.toLowerCase()} `)) names.push(round)
+  if (number && !/ game \d/.test(said)) names.push(number)
+  return names
+}
+
+/**
+ * The card's top line: "NFL", "MLB · Game 2", "ATP · Wimbledon 2026 · Final".
+ * No league where the name says it: a bowl is college football, and some names
+ * begin with their league.
+ */
 export function getHeading(game: Game) {
-  return [
-    game.league,
-    getTournament(game),
-    getRoundLabel(game),
-    getGameNumberLabel(game),
-  ]
+  const name = getNames(game).join(' \u00b7 ')
+  const saysLeague =
+    game.round === 'bowl' ||
+    name.startsWith('CFP ') ||
+    name.startsWith(game.league)
+  return [name && saysLeague ? '' : game.league, name]
     .filter(Boolean)
     .join(' \u00b7 ')
 }
 
-/** Whether the card shows scores: not before a start, nor for a walkover. */
+/** Whether the card shows scores: only when there is one, 0-0 would look like it. */
 export function showsScore(game: Game) {
-  if (isNewStatus(game.status) || getUnsetStart(game)) return hasStarted(game)
-  return game.status !== 'scheduled' && getEarlyEnd(game) !== 'walkover'
+  const {status} = game
+  if (status === 'scheduled' || getEarlyEnd(game) === 'walkover') return false
+  // Never played, or stopped and called that.
+  if (status === 'postponed' || status === 'canceled')
+    return game.home.score > 0 || game.away.score > 0
+  return !isNewStatus(status) || hasStarted(game)
+}
+
+export function getPhase(game: Game): Phase {
+  if (isInProgress(game.status)) return 'live'
+  const isOver = game.status === 'final' || game.status === 'canceled'
+  if (!showsScore(game)) return isOver ? 'off' : 'waiting'
+  if (isNewStatus(game.status)) return 'held'
+  return game.status === 'final' && !getNoResult(game) ? 'final' : 'stopped'
 }
 
 /** Tennis, while the source gives the points: "Tiebreak 4-2, Zverev serving". */
@@ -339,7 +411,7 @@ export function getSituationLabel(game: Game) {
       .filter(Boolean)
       .join(', ')
   }
-  // NBA: "DEN 5 TO, 4 fouls · IND 4 TO, 5 fouls · DEN bonus"
+  // NBA: "DEN bonus · DEN 5 TO, 4 fouls · IND 4 TO, 5 fouls"
   if (s.homeTimeouts != null || s.awayTimeouts != null || s.homeFouls != null) {
     const team = (t: Competitor, to?: number, f?: number) =>
       [
@@ -354,12 +426,13 @@ export function getSituationLabel(game: Game) {
         : s.bonus === 'away'
           ? game.away
           : undefined
+    // The bonus first: a phone has no room for the end of the line.
     return [
-      team(game.away, s.awayTimeouts, s.awayFouls),
-      team(game.home, s.homeTimeouts, s.homeFouls),
       s.bonus === 'both'
         ? 'both in bonus'
         : bonusTeam && `${teamShortName(bonusTeam)} bonus`,
+      team(game.away, s.awayTimeouts, s.awayFouls),
+      team(game.home, s.homeTimeouts, s.homeFouls),
     ]
       .filter(Boolean)
       .join(' · ')
@@ -397,6 +470,29 @@ export function getSituationLabel(game: Game) {
       .filter(Boolean)
       .join(', ')
   }
+}
+
+/**
+ * The period of a game that stands still, without what its status word and its
+ * reason say already: a break can have it for its name ("Lunch"), with the day
+ * behind it ("Stumps, Day 4").
+ */
+export function getStoppedPeriod(game: Game): Period | undefined {
+  if (!game.period?.label) return game.period
+  let {label} = game.period
+  for (const said of [getStatusWord(game), getStatusReason(game)]) {
+    if (said && label.toLowerCase().startsWith(said.toLowerCase()))
+      label = label.slice(said.length).replace(/^[\s,]+/, '')
+  }
+  return label ? {...game.period, label} : undefined
+}
+
+/** How a finished soccer game went on after its time: "AET", "Pens 4-2". */
+export function getExtraTime(game: Game) {
+  const label = getText(game.period?.label)
+  return game.sport === 'soccer' && /^(aet|pens)\b/i.test(label)
+    ? label
+    : undefined
 }
 
 function periodName(p?: {label?: string; number?: number}): string {
@@ -437,6 +533,16 @@ export function formatKickoff(startsAt: string) {
   })
 }
 
+/** What the card says under the score, for screen readers. */
+const PHASE_WORDS: Record<Phase, string> = {
+  waiting: 'Not started',
+  live: 'Live score',
+  held: 'Score so far',
+  final: 'Final score',
+  stopped: 'Score when it stopped',
+  off: 'Not played',
+}
+
 /**
  * Complete text description of the card, for screen readers. Mirrors the alt
  * text the card service writes for its images.
@@ -447,25 +553,26 @@ export function getAltText(game: GameView) {
     `${t.rank ? `#${t.rank} ` : ''}${teamName(t)}${t.record ? ` (${t.record})` : ''}`
   const score = () => {
     if (a.score === h.score) return `Tied ${a.score} to ${h.score}`
-    const [lead, trail] = h.score > a.score ? [h, a] : [a, h]
+    // The side in front first, but in soccer the home team, as on the card.
+    const [lead, trail] = soccer || h.score > a.score ? [h, a] : [a, h]
     return `${teamName(lead)} ${lead.score}, ${teamName(trail)} ${trail.score}`
   }
   const out = ['Scoreboard.']
-  const round = getRoundLabel(game)
   const tennis = game.sport === 'tennis'
+  const soccer = game.sport === 'soccer'
   const head = [
     game.league,
-    tennis ? getTournament(game) : game.season,
-    round,
-    getGameNumberLabel(game),
+    tennis ? undefined : getText(game.season),
+    ...getNames(game),
   ]
-    .filter(Boolean)
+    .filter((x, i, all) => x && all.indexOf(x) === i)
     .join(', ')
   if (head) out.push(`${head}.`)
+  const [first, second] = getSides(game).map(at => team(game[at]))
   // In tennis the sides are only the first and the second one listed.
-  out.push(
-    tennis ? `${team(h)} against ${team(a)}.` : `${team(a)} at ${team(h)}.`,
-  )
+  out.push(`${first} ${tennis ? 'against' : soccer ? 'v' : 'at'} ${second}.`)
+  const stoppedAt = () =>
+    tennis ? `${getTennisScore(game)}.` : `${score()} when it stopped.`
   const reason = getStatusReason(game)
   const unset = getUnsetStart(game)
   const unsetText = unset?.day
@@ -498,10 +605,12 @@ export function getAltText(game: GameView) {
     }
     case 'postponed':
       out.push(reason ? `Postponed, ${reason}.` : 'Postponed.')
+      if (showsScore(game)) out.push(stoppedAt())
       if (unset) out.push(unsetText)
       break
     case 'canceled':
       out.push(reason ? `Canceled, ${reason}.` : 'Canceled.')
+      if (showsScore(game)) out.push(stoppedAt())
       break
     case 'halftime':
       out.push(`Halftime. ${score()}.`)
@@ -510,7 +619,7 @@ export function getAltText(game: GameView) {
       if (getNoResult(game)) {
         out.push(
           `Abandoned${reason ? ` (${reason})` : ''}, no result.`,
-          tennis ? `${getTennisScore(game)}.` : `${score()} when it stopped.`,
+          stoppedAt(),
         )
         break
       }
@@ -518,29 +627,44 @@ export function getAltText(game: GameView) {
         out.push(...getTennisResult(game))
         break
       }
-      out.push(
-        `Final${/OT/i.test(game.period?.label || '') ? ' in overtime' : ''}. ${score()}.`,
-      )
+      const extra = getExtraTime(game)
+      const how = extra
+        ? /^aet/i.test(extra)
+          ? ' after extra time'
+          : `, ${extra.replace(/^pens/i, 'penalties')}`
+        : /OT/i.test(game.period?.label || '')
+          ? ' in overtime'
+          : ''
+      out.push(`Final${how}. ${score()}.`)
       const decision = getDecision(game)
       if (decision) out.push(`${decision}.`)
       break
     }
     default: {
       const stopped = isNewStatus(game.status)
-      const word = stopped ? getStatusWord(game) : 'Live'
+      // What a post kept isn't live any more.
+      const word = stopped
+        ? getStatusWord(game)
+        : game.isSnapshot
+          ? undefined
+          : 'Live'
+      const resume = getResumeText(game)
       const later =
-        game.status === 'suspended' && hasStarted(game)
+        game.status === 'suspended' && hasStarted(game) && !resume
           ? ', to be finished another day'
           : ''
-      out.push(`${[word, reason].filter(Boolean).join(', ')}${later}.`)
+      const state = [word, reason].filter(Boolean).join(', ')
+      if (state) out.push(`${state}${later}.`)
       if (stopped && !hasStarted(game)) {
         const at = hasMissedStart(game) && formatKickoff(game.startsAt)
-        out.push(`Not started yet${at ? `, was set for ${at}` : ''}.`)
-        if (unset) out.push(unsetText)
+        const start = resume ?? (at && `was set for ${at}`)
+        out.push(`Not started yet${start ? `, ${start}` : ''}.`)
+        if (unset && !resume) out.push(unsetText)
         break
       }
       out.push(`${tennis ? getTennisScore(game) : score()}.`)
-      const pn = periodName(game.period)
+      if (resume) out.push(`Expected ${resume}.`)
+      const pn = periodName(stopped ? getStoppedPeriod(game) : game.period)
       const when = [
         pn && pn[0].toUpperCase() + pn.slice(1),
         // Rugby's clock counts up ("54'"): "minute 54", not "54' left".
@@ -633,7 +757,13 @@ export function getAltText(game: GameView) {
     }
   }
   if (game.venue) out.push(`${game.venue}.`)
-  out.push(game.isSnapshot ? 'Score when posted.' : 'Live score.')
+  if (game.isSnapshot) {
+    out.push(
+      showsScore(game) ? 'Score when posted.' : 'Not started when posted.',
+    )
+  } else if (!/Not started yet| when it stopped\./.test(out.join(' '))) {
+    out.push(`${PHASE_WORDS[getPhase(game)]}.`)
+  }
   return out.join(' ')
 }
 

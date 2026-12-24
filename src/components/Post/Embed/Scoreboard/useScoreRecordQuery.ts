@@ -34,6 +34,11 @@ import {getRefreshInterval, isGame} from './utils'
 export type ScoreRecord =
   {kind: 'game'; value: Game} | {kind: 'leaderboard'; value: Leaderboard}
 
+/** Whether an answer is older than the last one, which then stays. */
+function isOlder(next: {updatedAt: string}, last?: {updatedAt: string} | null) {
+  return !!last && Date.parse(next.updatedAt) < Date.parse(last.updatedAt)
+}
+
 const useRepoPdsQueryKeyRoot = 'scoreboard-repo-pds'
 const useGameQueryKeyRoot = 'scoreboard-game'
 const liveQueryKeyRoot = 'scoreboard-live'
@@ -80,10 +85,11 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
   const did = uri?.host
   const {data: pds, error: pdsError} = useRepoPdsQuery(did)
   const queryClient = useQueryClient()
+  const recordQueryKey = createQueryKey(useGameQueryKeyRoot, {uri: gameUri})
   const liveQueryKey = createQueryKey(liveQueryKeyRoot, {uri: gameUri})
 
   const query = useQuery({
-    queryKey: createQueryKey(useGameQueryKeyRoot, {uri: gameUri}),
+    queryKey: recordQueryKey,
     queryFn: async ({signal}): Promise<ScoreRecord> => {
       const params = new URLSearchParams({
         repo: uri!.host,
@@ -96,17 +102,23 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
       )
       if (!res.ok) throw new Error(`getRecord failed: ${res.status}`)
       const body = (await res.json()) as {value?: unknown}
+      const newest = (next: ScoreRecord) => {
+        const last = queryClient.getQueryData<ScoreRecord>(recordQueryKey)
+        return last && isOlder(next.value, last.value) ? last : next
+      }
       if (uri!.collection === GAME_COLLECTION && isGame(body.value)) {
-        return {kind: 'game', value: body.value}
+        return newest({kind: 'game', value: body.value})
       }
       if (
         uri!.collection === LEADERBOARD_COLLECTION &&
         isLeaderboard(body.value)
       ) {
-        return {kind: 'leaderboard', value: body.value}
+        const value = {...body.value, rkey: uri!.rkey}
+        return newest({kind: 'leaderboard', value})
       }
       if (uri!.collection === STANDINGS_COLLECTION && isStandings(body.value)) {
-        return {kind: 'leaderboard', value: standingsToLeaderboard(body.value)}
+        const value = standingsToLeaderboard(body.value)
+        return newest({kind: 'leaderboard', value})
       }
       throw new Error('Not a scoreboard record')
     },
@@ -128,21 +140,25 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
   // Between the bot's milestone writes, the card service has the newer state
   // (score, clock, situation, last play), polled while the game is on or about
   // to start. Without an entry (a 404, or one that's stale or older than the
-  // record) the record shows as it is; after a failed poll the last entry
-  // stays until the record is newer.
+  // record) the record shows as it is; after a poll that fails or brings
+  // nothing newer the last entry stays until the record is newer.
   const record = query.data
   const game = record?.kind === 'game' ? record.value : undefined
-  const {data: live} = useQuery({
+  const {data: live, isLoading: isLivePending} = useQuery({
     queryKey: liveQueryKey,
     queryFn: async ({signal}): Promise<LiveEntry | null> => {
       const res = await fetch(liveUrl(did!, uri!.rkey), {
         signal,
         cache: 'no-store',
       })
-      if (res.status === 404) return null
-      if (!res.ok) throw new Error(`Live state failed: ${res.status}`)
-      const body: unknown = await res.json()
-      return isLiveEntry(body) ? body : null
+      if (!res.ok && res.status !== 404)
+        throw new Error(`Live state failed: ${res.status}`)
+      const body: unknown = res.ok ? await res.json() : null
+      const last = queryClient.getQueryData<LiveEntry | null>(liveQueryKey)
+      if (isLiveEntry(body) && !isOlder(body, last)) return body
+      // An error keeps the last one: the record alone would be a step back.
+      if (last) throw new Error('No newer live state')
+      return null
     },
     enabled:
       did === SCORE_BOT_DID &&
@@ -182,6 +198,8 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
     pds,
     did,
     isError: query.isError || !!pdsError,
+    /** The live state hasn't answered yet, so there may be a newer one than data. */
+    isLivePending,
   }
 }
 

@@ -8,6 +8,7 @@ import {
   getGameNumberLabel,
   getNoResult,
   getPlaceholder,
+  getResumeText,
   getSets,
   getStatusReason,
   getStatusWord,
@@ -26,6 +27,7 @@ import {
   getHeading,
   getRefreshInterval,
   getSituationLabel,
+  getStoppedPeriod,
   hasChangedSinceSnapshot,
   isInProgress,
   showsScore,
@@ -167,9 +169,16 @@ describe('hasStarted', () => {
     expect(showsScore(game('suspended'))).toBe(false)
     expect(showsScore(game('suspended', {period: {number: 1}}))).toBe(true)
     expect(showsScore(game('postponed', UNSET))).toBe(false)
-    // as before
-    expect(OLD_WORDS.filter(s => showsScore(game(s)))).toEqual(
-      OLD_WORDS.slice(1),
+    expect(OLD_WORDS.filter(s => showsScore(game(s)))).toEqual([
+      'live',
+      'halftime',
+      'final',
+    ])
+    // stopped, and called postponed
+    const played = {home: {name: 'A', score: 3}}
+    expect(showsScore(game('postponed', played))).toBe(true)
+    expect(getAltText(view(game('postponed', played)))).toMatch(
+      /Postponed\. A 3, Bengals 0 when it stopped\.$/,
     )
   })
 })
@@ -287,7 +296,7 @@ describe('held up', () => {
   it('says why, and the score so far', () => {
     expect(getStatusReason(delayed)).toBe('Rain')
     expect(getAltText(view(delayed))).toBe(
-      'Scoreboard. NFL. Bengals at Steelers. Delayed, Rain. Steelers 7, Bengals 0. 2nd quarter, 8:10 left. Live score.',
+      'Scoreboard. NFL. Bengals at Steelers. Delayed, Rain. Steelers 7, Bengals 0. 2nd quarter, 8:10 left. Score so far.',
     )
     expect(getAltText(view({...delayed, status: 'suspended'}))).toContain(
       'Suspended, Rain, to be finished another day. Steelers 7, Bengals 0.',
@@ -340,6 +349,45 @@ describe('held up', () => {
     expect(getAltText(view({...delayed, status: 'under-review'}))).toContain(
       'Under review, Rain. Steelers 7, Bengals 0.',
     )
+  })
+})
+
+describe('a break in play', () => {
+  const cricket = (label: string, more: Partial<Game> = {}) =>
+    game('interval', {sport: 'cricket', period: {number: 2, label}, ...more})
+
+  it('is said once', () => {
+    const lunch = cricket('Innings break')
+    expect(getStoppedPeriod(lunch)).toBeUndefined()
+    expect(getAltText(view(lunch)).match(/Innings break/g)).toHaveLength(1)
+    const stumps = cricket('Stumps, Day 4', {
+      situation: {state: 'Stumps'} as Game['situation'],
+    })
+    expect(getStoppedPeriod(stumps)?.label).toBe('Day 4')
+    const rain = cricket('Rain', {status: 'delayed', statusReason: 'Rain'})
+    expect(getAltText(view(rain)).match(/Rain/g)).toHaveLength(1)
+    const intermission = game('interval', {
+      sport: 'hockey',
+      period: {number: 1, label: 'End P1'},
+    })
+    expect(getStoppedPeriod(intermission)?.label).toBe('End P1')
+  })
+
+  it('says when play goes on, until then', () => {
+    const now = new Date(2026, 11, 29, 19, 30).getTime()
+    const at = (h: number, day = 29) =>
+      new Date(2026, 11, day, h, 15).toISOString()
+    const held = (resumesAt: string, more: Partial<Game> = {}) =>
+      getResumeText(
+        game('delayed', {period: {number: 2}, resumesAt, ...more}),
+        now,
+      )?.replace(/\s/g, ' ')
+    expect(held(at(20))).toBe('back at 8:15 PM')
+    expect(held(at(13, 30))).toBe('back Wed, Dec 30, 1:15 PM')
+    expect(held(at(20), {period: undefined})).toBe('now expected at 8:15 PM')
+    expect(held(at(19))).toBeUndefined()
+    expect(held('soon')).toBeUndefined()
+    expect(held(at(20), {status: 'live'})).toBeUndefined()
   })
 })
 
@@ -564,7 +612,7 @@ describe('a result the score does not show', () => {
     expect(getWinner(off)).toBeUndefined()
     const alt = getAltText(view(off))
     expect(alt).toContain(
-      'Abandoned (Waterlogged pitch), no result. Stanford 2, Oregon St 0 when it stopped.',
+      'Abandoned (Waterlogged pitch), no result. Oregon St 0, Stanford 2 when it stopped.',
     )
     expect(alt).not.toContain('Final')
   })

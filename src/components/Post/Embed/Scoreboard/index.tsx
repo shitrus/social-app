@@ -1,10 +1,9 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {Pressable, type StyleProp, View, type ViewStyle} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
 import {atoms as a, useTheme} from '#/alf'
-import * as SegmentedControl from '#/components/forms/SegmentedControl'
 import {SquareArrowTopRight_Stroke2_Corner0_Rounded as OpenIcon} from '#/components/icons/SquareArrowTopRight'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
@@ -12,12 +11,15 @@ import {isCollegeLeague, LeagueLogo} from '#/features/sports/leagueLogos'
 import {TeamLogo} from '#/features/sports/TeamLogo'
 import {useInSportsColumn, WatchersRow} from '#/features/sports/WatchersRow'
 import {type app} from '#/lexicons'
+import {ColorBar} from './ColorBar'
 import {
   getDayPlayed,
   getDecision,
   getEarlyEnd,
   getNoResult,
   getPlaceholder,
+  getResumeText,
+  getSides,
   getStatusReason,
   getStatusWord,
   getUnsetStart,
@@ -29,17 +31,24 @@ import {
 } from './gameState'
 import {
   applyLeaderboardSnapshot,
+  formatTableDate,
+  getBoardPhase,
   getLeaderboardAltText,
+  getTableDate,
   hasLeaderboardChanged,
+  matchHighlight,
 } from './leaderboard'
 import {LeaderboardBody} from './LeaderboardBody'
+import {mergePost} from './live'
 import {SetScores} from './SetScores'
 import {
   type Attachment,
   type Competitor,
   type Game,
   type GameView,
+  type Leaderboard,
   type LeaderboardView,
+  type Phase,
 } from './types'
 import {
   useScoreRecordQuery,
@@ -50,13 +59,15 @@ import {
   formatDay,
   formatKickoff,
   getAltText,
+  getExtraTime,
   getHeading,
   getLastPlay,
   getLogoUri,
   getPeriodLabel,
+  getPhase,
   getPossessionEmoji,
   getSituationLabel,
-  getTeamColor,
+  getStoppedPeriod,
   hasChangedSinceSnapshot,
   isInProgress,
   isRedZone,
@@ -69,13 +80,17 @@ export {getScoreboardAttachment} from './utils'
 const FOOTER_HEIGHT = 44
 /** Matches the drawn card (body plus footer) so loading doesn't shift the feed. */
 const CARD_HEIGHT = 153 + FOOTER_HEIGHT
+const HEADING_HEIGHT = 16
+/** How long the box stays empty before the normal link card takes its place. */
+const ANSWER_TIME = 6_000
 
 /**
  * Live scoreboard for posts that carry a com.professorbutts.sports.scoreboard
- * field. Draws a two-sided game or a leaderboard (golf, motorsport). Shows the
- * state from when the post was made first, so readers see what the poster was
- * reacting to, and reveals the live state on tap. Renders `fallback` (the
- * normal link card) if the record can't be loaded.
+ * field. Draws a two-sided game or a leaderboard (golf, motorsport). When the
+ * event has moved on since the post, the card starts with the state from then,
+ * so readers see what the poster was reacting to, and reveals the newest one on
+ * tap. Otherwise it follows the event. Renders `fallback` (the normal link
+ * card) if the record can't be loaded, or not in time.
  */
 export function ScoreboardEmbed({
   attachment,
@@ -92,12 +107,28 @@ export function ScoreboardEmbed({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const [showLive, setShowLive] = useState(false)
-  const {data: rec, isError, pds, did} = useScoreRecordQuery(attachment.game)
+  // How the card started, then what the reader chose. No update changes it.
+  const [view, setView] = useState<'posted' | 'now'>()
+  // For good: the scoreboard is lower, so a late one would make the feed jump.
+  const [gaveUp, setGaveUp] = useState(false)
+  const {
+    data: rec,
+    isError,
+    isLivePending,
+    pds,
+    did,
+  } = useScoreRecordQuery(gaveUp ? undefined : attachment.game)
   // Who's watching, under game cards in the sports column only.
   const inColumn = useInSportsColumn()
+  const isLoaded = !!rec
+  useEffect(() => {
+    if (isLoaded) return
+    const timer = setTimeout(() => setGaveUp(true), ANSWER_TIME)
+    return () => clearTimeout(timer)
+  }, [isLoaded])
 
-  if (isError && !rec) return <>{fallback}</>
+  if (isError && !rec && !gaveUp) setGaveUp(true)
+  if (gaveUp) return <>{fallback}</>
   if (!rec || !did || rec.kind !== attachment.kind) {
     return (
       <View
@@ -111,49 +142,66 @@ export function ScoreboardEmbed({
           style,
         ]}
         accessibilityLabel={attachment.alt}
-        accessibilityHint={l`Loading the live scoreboard`}
+        accessibilityHint={l`Loading the scoreboard`}
       />
     )
   }
 
   let changed: boolean
-  let isSnapshot: boolean
-  let isStandings = false
+  let phase: Phase
   let alt: string
+  let label: React.ReactNode
   let detail: string | undefined
   let body: React.ReactNode
+  const isSnapshot = view !== 'now'
   if (rec.kind === 'game' && attachment.kind === 'game') {
-    const game = rec.value
+    const game = mergePost(rec.value, attachment.snapshot)
     changed = hasChangedSinceSnapshot(game, attachment.snapshot)
-    const view: GameView =
-      showLive || !changed
-        ? {...game, isSnapshot: false}
-        : applySnapshot(game, attachment.snapshot)
+    const shown: GameView =
+      changed && isSnapshot
+        ? applySnapshot(game, attachment.snapshot)
+        : {...game, isSnapshot}
     const repo = {did, pds}
-    isSnapshot = view.isSnapshot
-    alt = getAltText(view)
-    detail = getLastPlay(view)
+    phase = getPhase(game)
+    alt = getAltText(shown)
+    label = <StateLabel phase={getPhase(shown)} isSnapshot={isSnapshot} />
+    detail = getLastPlay(shown)
     body = (
       <>
-        <Header game={view} />
-        <TeamRows game={view} repo={repo} />
-        <StatusLine game={view} />
+        <Header game={shown} />
+        <TeamRows game={shown} repo={repo} />
+        <StatusLine game={shown} />
       </>
     )
   } else if (rec.kind === 'leaderboard' && attachment.kind === 'leaderboard') {
     const board = rec.value
     changed = hasLeaderboardChanged(board, attachment.snapshot)
-    const view: LeaderboardView =
-      showLive || !changed
-        ? {...board, isSnapshot: false}
-        : applyLeaderboardSnapshot(board, attachment.snapshot)
-    isSnapshot = view.isSnapshot
-    isStandings = board.status === 'standings'
-    alt = getLeaderboardAltText(view, attachment.highlight)
-    body = <LeaderboardBody board={view} highlight={attachment.highlight} />
+    const shown: LeaderboardView =
+      changed && isSnapshot
+        ? applyLeaderboardSnapshot(board, attachment.snapshot)
+        : {...board, isSnapshot}
+    const highlight = matchHighlight(
+      shown,
+      attachment.highlight,
+      attachment.snapshot.standings,
+    )
+    phase = getBoardPhase(board)
+    alt = getLeaderboardAltText(shown, highlight)
+    label = (
+      <StateLabel
+        phase={getBoardPhase(shown)}
+        isSnapshot={isSnapshot}
+        isBoard
+        table={board.status === 'standings' ? board : undefined}
+      />
+    )
+    body = <LeaderboardBody board={shown} highlight={highlight} />
   } else {
     return <>{fallback}</>
   }
+  // The record alone can be minutes behind, so not before the live state has
+  // answered too. Until then both views are the same.
+  if (!view && (changed || !isLivePending)) setView(changed ? 'posted' : 'now')
 
   const card = (
     <CardFrame
@@ -161,9 +209,10 @@ export function ScoreboardEmbed({
       alt={alt}
       changed={changed}
       isSnapshot={isSnapshot}
-      isStandings={isStandings}
+      phase={phase}
+      label={label}
       detail={detail}
-      onToggle={() => setShowLive(v => !v)}
+      onToggle={() => setView(isSnapshot ? 'now' : 'posted')}
       onOpen={onOpen}
       style={style}>
       {body}
@@ -197,7 +246,14 @@ export function ScoreboardGameCard({game}: {game: Game}) {
   const repo = {did: ''}
   return (
     <View
-      style={[a.w_full, a.rounded_lg, a.border, t.atoms.border_contrast_low]}>
+      style={[
+        a.w_full,
+        a.p_md,
+        a.gap_sm,
+        a.rounded_lg,
+        a.border,
+        t.atoms.border_contrast_low,
+      ]}>
       <Header game={view} />
       <TeamRows game={view} repo={repo} />
       <StatusLine game={view} />
@@ -210,7 +266,8 @@ function CardFrame({
   alt,
   changed,
   isSnapshot,
-  isStandings,
+  phase,
+  label,
   detail,
   onToggle,
   onOpen,
@@ -221,7 +278,9 @@ function CardFrame({
   alt: string
   changed: boolean
   isSnapshot: boolean
-  isStandings: boolean
+  /** Where the event stands now, whatever the card shows. */
+  phase: Phase
+  label: React.ReactNode
   /** One extra line of context (the last play), truncated to fit the footer. */
   detail?: string
   onToggle: () => void
@@ -233,7 +292,7 @@ function CardFrame({
   const {t: l} = useLingui()
   const haptics = useHaptics()
   // Sports fork (Cyrus 2026-12-01): tapping the card stays in the app. It flips between the score when posted
-  // and the live score when they differ; the website opens only from the small open button in the footer.
+  // and the newest one when they differ; the website opens only from the small open button in the footer.
   const toggle = () => {
     if (!changed) return
     haptics.tap()
@@ -255,8 +314,8 @@ function CardFrame({
         accessibilityHint={
           changed
             ? isSnapshot
-              ? l`Shows the live score`
-              : l`Shows the score when this was posted`
+              ? l`Shows how it stands now`
+              : l`Shows how it stood when this was posted`
             : ''
         }
         disabled={!changed}
@@ -266,7 +325,7 @@ function CardFrame({
           a.p_md,
           a.gap_sm,
           a.rounded_lg,
-          pressed && changed ? t.atoms.bg_contrast_25 : t.atoms.bg,
+          pressed && changed && t.atoms.bg_contrast_25,
         ]}>
         {children}
       </Pressable>
@@ -282,33 +341,13 @@ function CardFrame({
           {height: FOOTER_HEIGHT},
         ]}>
         <Text
-          numberOfLines={1}
+          numberOfLines={2}
           style={[a.flex_1, a.text_xs, t.atoms.text_contrast_medium]}>
-          {isStandings
-            ? isSnapshot
-              ? l`Standings when posted`
-              : l`Current standings`
-            : isSnapshot
-              ? l`Score when posted`
-              : l`Live score`}
+          {label}
           {detail ? ` \u00b7 ${detail}` : ''}
         </Text>
         {changed && (
-          <SegmentedControl.Root
-            label={l`Score to show`}
-            type="radio"
-            size="small"
-            value={isSnapshot ? 'posted' : 'live'}
-            onChange={v => {
-              if ((v === 'posted') !== isSnapshot) toggle()
-            }}>
-            <SegmentedControl.Item value="posted" label={l`When posted`}>
-              <SegmentedControl.ItemText>{l`Posted`}</SegmentedControl.ItemText>
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value="live" label={l`Live`}>
-              <SegmentedControl.ItemText>{l`Live`}</SegmentedControl.ItemText>
-            </SegmentedControl.Item>
-          </SegmentedControl.Root>
+          <ViewSwitch isSnapshot={isSnapshot} phase={phase} onToggle={toggle} />
         )}
         <Link
           to={link.uri}
@@ -317,10 +356,118 @@ function CardFrame({
             haptics.tap()
             onOpen?.()
           }}
-          style={[a.p_xs, a.rounded_full]}>
+          style={[
+            a.align_center,
+            a.rounded_full,
+            /*
+             * 44 x 44 to tap around a 16px icon: up to the card's edge on the
+             * right and up to the switch on the left. The margins take back
+             * what that adds to the 24px it has in the line.
+             */
+            {width: 44, height: FOOTER_HEIGHT, paddingLeft: 12},
+            {marginLeft: -8, marginRight: -12},
+          ]}>
           <OpenIcon size="sm" style={[t.atoms.text_contrast_medium]} />
         </Link>
       </View>
+    </View>
+  )
+}
+
+/** What the state on the card is: "Final score", "Score when posted". */
+function StateLabel({
+  phase,
+  isSnapshot,
+  isBoard = false,
+  table,
+}: {
+  phase: Phase
+  isSnapshot: boolean
+  isBoard?: boolean
+  /** A season table: current, or of its own date. */
+  table?: Leaderboard
+}) {
+  const {t: l} = useLingui()
+  const tableDate = table && getTableDate(table)
+  if (isSnapshot) {
+    if (phase === 'waiting' || phase === 'off')
+      return l`Not started when posted`
+    return isBoard ? l`Standings when posted` : l`Score when posted`
+  }
+  if (tableDate) return l`Standings on ${formatTableDate(tableDate)}`
+  if (table) return l`Current standings`
+  switch (phase) {
+    case 'live':
+      return isBoard ? l`Live standings` : l`Live score`
+    case 'held':
+      return isBoard ? l`Standings so far` : l`Score so far`
+    case 'final':
+      return isBoard ? l`Final results` : l`Final score`
+    case 'stopped':
+      return isBoard ? l`Standings when it stopped` : l`Score when it stopped`
+    case 'waiting':
+      return l`Not started`
+    case 'off':
+      return l`Not played`
+  }
+}
+
+/** Posted or now. Bluesky's SegmentedControl is higher, and as wide as it can be. */
+function ViewSwitch({
+  isSnapshot,
+  phase,
+  onToggle,
+}: {
+  isSnapshot: boolean
+  phase: Phase
+  onToggle: () => void
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const now = phase === 'live' ? l`Live` : phase === 'final' ? l`Final` : l`Now`
+  const items = [
+    {word: l`Posted`, label: l`When posted`, isOn: isSnapshot},
+    {word: now, label: now, isOn: !isSnapshot},
+  ]
+  return (
+    <View
+      role="radiogroup"
+      accessibilityLabel={l`Score to show`}
+      accessibilityHint=""
+      style={[
+        a.flex_row,
+        a.rounded_full,
+        t.atoms.bg_contrast_50,
+        {padding: 2},
+      ]}>
+      {items.map(({word, label, isOn}) => (
+        <Pressable
+          key={label}
+          role="radio"
+          aria-checked={isOn}
+          accessibilityLabel={label}
+          accessibilityHint=""
+          onPress={isOn ? undefined : onToggle}
+          // As high to tap as the line it is in.
+          style={{paddingVertical: 8, marginVertical: -8}}>
+          <View
+            style={[
+              a.rounded_full,
+              a.px_sm,
+              {paddingVertical: 4},
+              isOn && t.atoms.bg,
+            ]}>
+            <Text
+              style={[
+                a.text_xs,
+                a.font_medium,
+                !isOn && t.atoms.text_contrast_medium,
+              ]}>
+              {word}
+            </Text>
+          </View>
+        </Pressable>
+      ))}
     </View>
   )
 }
@@ -336,6 +483,15 @@ function Header({game}: {game: GameView}) {
     college ? game.away.teamRef : undefined,
   )
   const conference = homeConf && homeConf === awayConf ? homeConf : undefined
+  const heading = getHeading(game)
+  const league = `${game.league} \u00b7`
+  const hasName = heading.startsWith(league)
+  const headingStyle = [
+    a.text_xs,
+    a.font_semi_bold,
+    t.atoms.text_contrast_medium,
+    {lineHeight: HEADING_HEIGHT},
+  ]
   return (
     <View
       style={[a.flex_row, a.align_center, a.justify_between, a.gap_sm]}
@@ -346,16 +502,21 @@ function Header({game}: {game: GameView}) {
         conference={conference}
         size={14}
       />
-      <Text
-        numberOfLines={1}
+      {/* From the right: a league with no room before the name wraps out of sight. */}
+      <View
         style={[
           a.flex_1,
-          a.text_xs,
-          a.font_semi_bold,
-          t.atoms.text_contrast_medium,
+          a.flex_row_reverse,
+          a.flex_wrap,
+          a.justify_end,
+          a.overflow_hidden,
+          {columnGap: 4, height: HEADING_HEIGHT},
         ]}>
-        {getHeading(game)}
-      </Text>
+        <Text numberOfLines={1} style={headingStyle}>
+          {hasName ? heading.slice(league.length).trim() : heading}
+        </Text>
+        {hasName && <Text style={headingStyle}>{league}</Text>}
+      </View>
       {isRedZone(game) && <RedZonePill />}
       <StatusPill game={game} />
     </View>
@@ -388,18 +549,30 @@ function StatusPill({game}: {game: GameView}) {
   let label: string
   switch (game.status) {
     case 'live':
-      label = l`LIVE`
+      // What a post kept isn't live any more: where the game stood then.
+      label = game.isSnapshot
+        ? [getPeriodLabel(game.period), game.clock]
+            .filter(Boolean)
+            .join(' \u00b7 ')
+            .toUpperCase() || l`WHEN POSTED`
+        : l`LIVE`
       break
     case 'halftime':
       label = l`HALFTIME`
       break
-    case 'final':
+    case 'final': {
+      const extra = getExtraTime(game)
       label =
         getEarlyEnd(game) === 'walkover'
           ? l`WALKOVER`
           : (getNoResult(game)?.toUpperCase() ??
-            (/OT/i.test(game.period?.label || '') ? l`FINAL/OT` : l`FINAL`))
+            (extra
+              ? `${l`FINAL`} \u00b7 ${extra.toUpperCase()}`
+              : /OT/i.test(game.period?.label || '')
+                ? l`FINAL/OT`
+                : l`FINAL`))
       break
+    }
     case 'postponed':
       label = l`POSTPONED`
       break
@@ -459,7 +632,6 @@ function StatusPill({game}: {game: GameView}) {
   )
 }
 
-/** Away over home; in tennis, the first player listed over the second. */
 function TeamRows({
   game,
   repo,
@@ -467,10 +639,7 @@ function TeamRows({
   game: GameView
   repo: {did: string; pds?: string}
 }) {
-  const [top, bottom] =
-    game.sport === 'tennis'
-      ? (['home', 'away'] as const)
-      : (['away', 'home'] as const)
+  const [top, bottom] = getSides(game)
   return (
     <>
       <TeamRow game={game} side={top} repo={repo} />
@@ -492,7 +661,6 @@ function TeamRow({
   const {t: l} = useLingui()
   const team: Competitor = game[side]
   const logo = getLogoUri(team, repo)
-  const color = getTeamColor(team) ?? t.palette.contrast_300
   const ball = getPossessionEmoji(game.sport)
   const hasBall =
     isInProgress(game.status) && game.situation?.possession === side
@@ -509,8 +677,11 @@ function TeamRow({
       style={[a.flex_row, a.align_center, a.gap_sm, {height: 36}]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
-      <View
-        style={[a.rounded_full, {width: 4, height: 32, backgroundColor: color}]}
+      <ColorBar
+        team={team}
+        fallback={t.palette.contrast_300}
+        width={4}
+        height={32}
       />
       {tennis ? null : (
         <TeamLogo
@@ -537,7 +708,9 @@ function TeamRow({
           {teamName(team)}
         </Text>
         {team.record ? (
-          <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+          <Text
+            numberOfLines={1}
+            style={[a.flex_shrink_0, a.text_xs, t.atoms.text_contrast_medium]}>
             {team.record}
           </Text>
         ) : null}
@@ -565,12 +738,15 @@ function StatusLine({game}: {game: GameView}) {
   let parts: (string | undefined)[]
   const reason = getStatusReason(game)
   if (game.status === 'live') {
-    parts = [
-      reason,
-      getPeriodLabel(game.period),
-      game.clock,
-      getSituationLabel(game),
-    ]
+    // In a post's own view the pill has the period and the clock.
+    parts = game.isSnapshot
+      ? [reason, getSituationLabel(game) ?? game.venue]
+      : [
+          reason,
+          getPeriodLabel(game.period),
+          game.clock,
+          getSituationLabel(game),
+        ]
   } else if (game.status === 'halftime') {
     parts = [l`Halftime`]
   } else if (game.status === 'final') {
@@ -589,20 +765,21 @@ function StatusLine({game}: {game: GameView}) {
     ]
   } else if (isNewStatus(game.status)) {
     const start = hasMissedStart(game) && formatKickoff(game.startsAt)
-    const period = getPeriodLabel(game.period)
+    const resume = getResumeText(game)
     // Why it stands still and where it stopped, or when it was to start.
     parts = hasStarted(game)
       ? [
-          reason === period ? undefined : reason,
-          period,
+          reason,
+          getPeriodLabel(getStoppedPeriod(game)),
           game.clock,
-          game.status === 'suspended'
-            ? l`To be finished another day`
-            : undefined,
+          resume ??
+            (game.status === 'suspended'
+              ? l`To be finished another day`
+              : undefined),
         ]
       : [
           reason,
-          start ? l`Was set for ${start}` : getUnsetStartText(game),
+          resume ?? (start ? l`Was set for ${start}` : getUnsetStartText(game)),
           game.venue,
         ]
   } else {

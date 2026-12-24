@@ -200,6 +200,28 @@ describe('useScoreRecordQuery live state', () => {
     expect(reads(GET_RECORD)).toBe(2)
   })
 
+  it('never goes back to an older state', async () => {
+    const {result} = renderScoreRecord()
+    await advance()
+    // the card service has nothing any more, and the record is older
+    live = null
+    await advance(15_000)
+    expect(shown(result)).toMatchObject({clock: '4:32', away: {score: 20}})
+    // then something older again
+    live = {...entry, clock: '6:00', updatedAt: '2026-12-20T19:31:00.000Z'}
+    current = {...record, clock: '9:59', updatedAt: '2026-12-20T19:29:00.000Z'}
+    await advance(60_000)
+    expect(shown(result)?.clock).toBe('4:32')
+    // a newer record takes over
+    current = {...record, clock: '2:00', updatedAt: '2026-12-20T19:35:00.000Z'}
+    await advance(15_000)
+    expect(shown(result)?.clock).toBe('2:00')
+    live = null
+    current = {...record, clock: '9:59'}
+    await advance(15_000)
+    expect(shown(result)?.clock).toBe('2:00')
+  })
+
   it('reads the record at once when the bot has written a newer one', async () => {
     const {result} = renderScoreRecord()
     await advance()

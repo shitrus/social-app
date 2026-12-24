@@ -1,15 +1,20 @@
 import {describe, expect, it} from '@jest/globals'
 
+import {getSides, getWinner} from './gameState'
 import {type Game} from './types'
 import {
   applySnapshot,
   getAltText,
+  getExtraTime,
+  getHeading,
   getLastPlay,
   getLogoUri,
+  getPhase,
   getRefreshInterval,
   getScoreboardAttachment,
   getSituationLabel,
   hasChangedSinceSnapshot,
+  isColorLost,
   isRedZone,
 } from './utils'
 
@@ -257,12 +262,170 @@ describe('nba', () => {
   } as Game
   it('labels timeouts, fouls and the bonus', () => {
     expect(getSituationLabel(base)).toBe(
-      'DEN 5 TO, 2 fouls · IND 4 TO, 5 fouls · DEN bonus',
+      'DEN bonus · DEN 5 TO, 2 fouls · IND 4 TO, 5 fouls',
     )
   })
   it('says them in the alt text', () => {
     const alt = getAltText({...base, isSnapshot: false})
     expect(alt).toContain('Nuggets 5 timeouts left, Pacers 4 timeouts left.')
     expect(alt).toContain('Nuggets in the bonus.')
+  })
+})
+
+describe('soccer', () => {
+  /** epl-401879204 */
+  const arsenal: Game = {
+    sport: 'soccer',
+    league: 'EPL',
+    season: '2026-27',
+    startsAt: '2026-12-20T16:30:00.000Z',
+    updatedAt: '2026-12-21T04:27:09.912Z',
+    status: 'final',
+    away: {name: 'Man Utd', abbreviation: 'MAN', score: 2, record: '2-5-9'},
+    home: {name: 'Arsenal', abbreviation: 'ARS', score: 3, record: '11-4-1'},
+  }
+  const alt = (more: Partial<Game> = {}) =>
+    getAltText({...arsenal, ...more, isSnapshot: false})
+
+  it('has the home team first', () => {
+    expect(getSides(arsenal)).toEqual(['home', 'away'])
+    expect(getSides(game)).toEqual(['away', 'home'])
+    expect(alt()).toBe(
+      'Scoreboard. EPL, 2026-27. Arsenal (11-4-1) v Man Utd (2-5-9). Final. Arsenal 3, Man Utd 2. Final score.',
+    )
+    // also when it lost
+    expect(alt({home: {...arsenal.home, score: 1}})).toContain(
+      'Arsenal 1, Man Utd 2.',
+    )
+  })
+
+  it('says how it went on after its time', () => {
+    const end = (label: string): Partial<Game> => ({
+      home: {...arsenal.home, score: 2},
+      period: {number: 5, label},
+      result: {outcome: 'home', method: 'penalties'},
+    })
+    expect(getExtraTime({...arsenal, ...end('Pens 4-2')})).toBe('Pens 4-2')
+    expect(alt(end('Pens 4-2'))).toContain(
+      'Final, penalties 4-2. Tied 2 to 2. Arsenal won on penalties.',
+    )
+    expect(alt({period: {number: 4, label: 'AET'}})).toContain(
+      'Final after extra time. Arsenal 3',
+    )
+    expect(getExtraTime({...arsenal, period: {number: 2}})).toBeUndefined()
+  })
+
+  it('takes no result from a note or a score over two legs', () => {
+    const tie = {
+      ...arsenal,
+      season: 'Semifinals · Agg 5-4',
+      title: 'Arsenal advance 5-4 on aggregate',
+    }
+    expect(getHeading(tie)).toBe('EPL · Semifinals · Agg 5-4')
+    const posted = applySnapshot(tie, {
+      ...snapshot,
+      period: {number: 1, label: 'H1'},
+    })
+    expect(getHeading(posted)).toBe('EPL · Semifinals')
+    expect(getAltText(posted)).not.toMatch(/Agg|advance|11-4-1|Live/)
+  })
+})
+
+describe('the posted view', () => {
+  it('has nothing the record learned later', () => {
+    const over: Game = {
+      ...game,
+      status: 'final',
+      home: {...game.home, score: 10, winner: true},
+      result: {outcome: 'home', text: 'Steelers won in a shootout'},
+    }
+    // the score of that moment decides who is in front, not today's result
+    const posted = applySnapshot(over, {...snapshot, status: 'final'})
+    expect(getWinner(posted)).toBe('away')
+    expect(posted.home.record).toBeUndefined()
+    expect(posted.away.record).toBeUndefined()
+    expect(getAltText(posted)).not.toMatch(/\(|shootout/)
+  })
+})
+
+describe('names of games', () => {
+  const named = (more: Partial<Game>) =>
+    getHeading({...game, league: 'NCAAF', ...more})
+  const CFP = 'College Football Playoff'
+
+  it('says which bowl, playoff game or final', () => {
+    expect(named({round: 'bowl', title: 'Frisco Bowl'})).toBe('Frisco Bowl')
+    expect(
+      named({title: `${CFP} National Championship Presented by AT&T`}),
+    ).toBe('CFP National Championship')
+    expect(named({title: `${CFP} First Round Game`})).toBe('CFP First Round')
+    expect(
+      named({
+        title: `${CFP} Quarterfinal at the Rose Bowl Presented by Prudential`,
+      }),
+    ).toBe('CFP Quarterfinal · Rose Bowl')
+    expect(named({title: 'FCS Championship - Second Round'})).toBe(
+      'NCAAF · FCS Championship - Second Round',
+    )
+    expect(
+      getAltText({
+        ...game,
+        league: 'NCAAF',
+        season: '2026 Bowl Season',
+        title: 'Frisco Bowl',
+        isSnapshot: false,
+      }),
+    ).toContain('NCAAF, 2026 Bowl Season, Frisco Bowl.')
+  })
+
+  it('says nothing twice, and no name that is none', () => {
+    const nfl = {league: 'NFL', round: 'wildcard'}
+    expect(named(nfl)).toBe('NFL · Wild Card')
+    expect(named({...nfl, title: 'AFC Wild Card Playoffs'})).toBe(
+      'NFL · AFC Wild Card Playoffs',
+    )
+    expect(named({league: 'NFL', title: 'NFL Mexico City Game'})).toBe(
+      'NFL Mexico City Game',
+    )
+    expect(named({league: 'NFL', title: 'Flex Game: 1/9 or 1/10'})).toBe('NFL')
+    expect(named({league: 'MLB', title: 'ALDS - Game 3', gameNumber: 2})).toBe(
+      'MLB · ALDS - Game 3',
+    )
+  })
+})
+
+describe('getPhase', () => {
+  it('calls only a game that is on live', () => {
+    const phase = (status: string, more: Partial<Game> = {}) =>
+      getPhase({...game, status, ...more})
+    const nothing = {
+      period: undefined,
+      home: {name: 'A', score: 0},
+      away: {name: 'B', score: 0},
+    }
+    expect(['live', 'halftime', 'interval'].map(s => phase(s))).toEqual([
+      'live',
+      'live',
+      'live',
+    ])
+    expect(phase('final')).toBe('final')
+    expect(phase('final', {result: {outcome: 'no-result'}})).toBe('stopped')
+    expect(phase('suspended')).toBe('held')
+    expect(phase('odd-word')).toBe('held')
+    for (const s of ['scheduled', 'postponed', 'delayed'])
+      expect(phase(s, nothing)).toBe('waiting')
+    expect(phase('canceled', nothing)).toBe('off')
+  })
+})
+
+describe('isColorLost', () => {
+  it('finds dark teams on dark themes and white ones on the light theme', () => {
+    const on = (background: string) =>
+      ['#000000', '#0A2343', '#FFFFFF', '#FB4F14'].map(c =>
+        isColorLost(c, background),
+      )
+    expect(on('#000000')).toEqual([true, true, false, false])
+    expect(on('#151D28')).toEqual([true, true, false, false])
+    expect(on('#FFFFFF')).toEqual([false, false, true, false])
   })
 })

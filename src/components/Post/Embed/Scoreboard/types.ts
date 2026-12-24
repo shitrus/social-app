@@ -30,6 +30,12 @@ export type GameStatus =
   | 'interval'
   | (string & {})
 
+/**
+ * What the words around a score may say. Only a game that is on is live, and
+ * only one that is over and was decided has a final score.
+ */
+export type Phase = 'waiting' | 'live' | 'held' | 'final' | 'stopped' | 'off'
+
 export type Period = {
   number: number
   /** Display label, e.g. 'Q3', '2nd Half', 'OT'. */
@@ -158,6 +164,8 @@ export type Game = {
   gameNumber?: number
   /** Why it was postponed, delayed or suspended, e.g. 'Rain'. */
   statusReason?: string
+  /** When play is expected to begin or go on, while it is held up. */
+  resumesAt?: string
   /** Who won and how, on finished games. */
   result?: GameResult
   /** Stats blocks (a union). Read here: the line score of a tennis match. */
@@ -247,6 +255,8 @@ export type Progress = {
 }
 
 export type Leaderboard = {
+  /** Its record's key, which alone says which practice it is: 'f1-600057448-fp2'. */
+  rkey?: string
   sport: string
   league: string
   name: string
