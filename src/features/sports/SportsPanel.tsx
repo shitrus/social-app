@@ -19,17 +19,10 @@ import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {ScoreboardGameCard} from '#/components/Post/Embed/Scoreboard'
 import {
-  getDecision,
   getEarlyEnd,
-  getGameNumberLabel,
-  getNoResult,
   getPlaceholder,
-  getStatusReason,
-  getStatusWord,
   getUnsetStart,
-  getUnsetStartText,
   getWinner,
-  hasMissedStart,
   hasStarted,
   isNewStatus,
 } from '#/components/Post/Embed/Scoreboard/gameState'
@@ -49,6 +42,7 @@ import {
 import {FanBlock, gameUri} from './FanBlock'
 import {useFavoriteActions, useFavoritesSync} from './favorites'
 import {labelWithoutEmoji, LeagueLogo} from './leagueLogos'
+import {noteText, statusText} from './panelText'
 import {RankingsSection, useFollowerCount} from './Rankings'
 import {SPOILER_LABELER_DID} from './spoilerLabels'
 import {favoriteKeys, isGameCovered, teamKey, toggledGame} from './spoilerRules'
@@ -84,62 +78,6 @@ function isOn(g: PanelGame) {
 function showsScore(g: PanelGame) {
   if (isNewStatus(g.status) || getUnsetStart(g)) return hasStarted(g)
   return g.status !== 'scheduled' && getEarlyEnd(g) !== 'walkover'
-}
-
-function startText(iso: string) {
-  const d = new Date(iso)
-  const today = new Date().toDateString() === d.toDateString()
-  return d.toLocaleString(
-    undefined,
-    today
-      ? {hour: 'numeric', minute: '2-digit'}
-      : {weekday: 'short', hour: 'numeric', minute: '2-digit'},
-  )
-}
-
-function statusText(g: PanelGame) {
-  if (g.status === 'halftime') return 'Half'
-  if (g.status === 'live') return [g.period, g.clock].filter(Boolean).join(' ')
-  const early = getEarlyEnd(g)
-  if (early) return early === 'walkover' ? 'Walkover' : `Final, ${early}`
-  if (g.status === 'final')
-    return getNoResult(g) ?? (g.period ? `Final/${g.period}` : 'Final')
-  const unset = getUnsetStartText(g, {month: 'short', day: 'numeric'})
-  if (g.status === 'scheduled') return unset ?? startText(g.startsAt)
-  if (isNewStatus(g.status)) return getStatusWord(g)
-  return g.status[0].toUpperCase() + g.status.slice(1)
-}
-
-/**
- * A line under a game for what its row has no room for: "Game 2", why it
- * stands still and where it stopped, when it was to start, or who won when the
- * score doesn't say.
- */
-function noteText(g: PanelGame, others: PanelGame[]) {
-  const stopped = isNewStatus(g.status)
-  const unset = getUnsetStart(g)
-  const reason =
-    stopped || g.status === 'postponed' || getNoResult(g)
-      ? getStatusReason(g)
-      : undefined
-  // Where it stopped: "Top 5th", "End P1". A break can have that for its name ("Lunch"), and a delay for its reason.
-  const at = stopped ? [g.period, g.clock].filter(Boolean).join(' ') : ''
-  const said = [getStatusWord(g), reason].some(
-    x => x?.toLowerCase() === at.toLowerCase(),
-  )
-  return [
-    getGameNumberLabel(g, others),
-    reason,
-    hasMissedStart(g) ? `Was set for ${startText(g.startsAt)}` : '',
-    said ? '' : at,
-    g.status === 'suspended' && hasStarted(g)
-      ? 'To be finished another day'
-      : '',
-    unset && (stopped || g.status === 'postponed') ? getUnsetStartText(g) : '',
-    getDecision(g),
-  ]
-    .filter(Boolean)
-    .join(' \u00b7 ')
 }
 
 function SectionTitle({children}: {children: React.ReactNode}) {
