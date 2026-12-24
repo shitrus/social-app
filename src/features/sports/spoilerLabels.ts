@@ -203,7 +203,7 @@ async function fetchPostGames(uris: string[]) {
  * Applies spoiler mode: takes our labeler's labels back off posts whose games aren't covered (not one of
  * your teams in "my teams" mode, a game you chose to show, or mode off). Returns whether anything changed.
  */
-async function scopeLabels(views: PostLike[]) {
+async function scopeLabels(views: PostLike[], did: string | undefined) {
   const labeled = views.filter(
     v => Array.isArray(v.labels) && v.labels.some(ours),
   )
@@ -218,7 +218,7 @@ async function scopeLabels(views: PostLike[]) {
     return true
   }
   const gamesOf = await fetchPostGames([...new Set(labeled.map(v => v.uri))])
-  const favs = favoriteKeys(getFavoriteTeams())
+  const favs = favoriteKeys(getFavoriteTeams(did))
   let changed = false
   for (const v of labeled) {
     const games = gamesOf(v.uri)
@@ -255,13 +255,14 @@ export function withSpoilerLabels(agent: Agent): Agent {
         const json = await res.clone().json()
         const views = collectPostViews(json)
         if (!views.length) return res
-        await loadSpoilerSettings(agent.did, p =>
+        const did = agent.did
+        await loadSpoilerSettings(did, p =>
           agent.fetchHandler(p, {method: 'GET'}),
         )
         const uris = [...new Set(views.map(v => v.uri))].slice(0, MAX_URIS)
         const labels = await fetchLabels(uris)
         let dirty = labels.length ? mergeLabels(views, labels) > 0 : false
-        dirty = (await scopeLabels(views)) || dirty
+        dirty = (await scopeLabels(views, did)) || dirty
         if (!dirty) return res
         const headers = new Headers(res.headers)
         headers.delete('content-length')

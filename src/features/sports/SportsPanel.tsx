@@ -173,9 +173,9 @@ function ExpandedGame({game}: {game: PanelGame}) {
 function SpoilerEye({game}: {game: PanelGame}) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const {hasSession} = useSession()
+  const {hasSession, currentAccount} = useSession()
   const settings = useSpoilerSettings()
-  const favorites = useFavoriteTeams()
+  const favorites = useFavoriteTeams(currentAccount?.did)
   const save = useSaveSpoilerSettings()
   const {data: preferences} = usePreferencesQuery()
   const subscribed = !!preferences?.moderationPrefs.labelers.some(
@@ -633,7 +633,8 @@ function BoardCard({board}: {board: PanelBoard}) {
 export function SportsPanel() {
   const {t: l} = useLingui()
   const [adding, setAdding] = useState(false)
-  const favorites = useFavoriteTeams()
+  const {currentAccount} = useSession()
+  const favorites = useFavoriteTeams(currentAccount?.did)
   useFavoritesSync()
   const {data, isError, error} = usePanelLive()
   return (

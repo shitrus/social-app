@@ -96,25 +96,35 @@ export function useScorecardAuth(): ScorecardAuth | undefined {
 }
 
 // The live list comes from the card service's snapshot first (Cyrus 2026-12-16): the score bot writes it after each
-// ESPN pass, so the panel keeps working while the bot restarts. The bot's own /panel/live is the fallback when the
-// snapshot is missing or over 10 minutes old (a full pass takes a few minutes, so older means the bot is down).
+// ESPN pass, so the panel keeps working while the bot restarts. Passes are 15 minutes apart in quiet times, and up to
+// an hour after trouble with ESPN. So once it's 10 minutes old the bot's own /panel/live is asked first, but the old
+// snapshot stays the fallback. Visitors who aren't signed in get it right away: the bot refuses them.
 const PANEL_SNAPSHOT = 'https://scores.professorbutts.com/panel/live.json'
-const SNAPSHOT_MAX_AGE = 10 * 60e3
+const SNAPSHOT_FRESH = 10 * 60e3
+const SNAPSHOT_MAX_AGE = 75 * 60e3
 async function panelLive(
   signal: AbortSignal,
   auth: ScorecardAuth | undefined,
 ): Promise<PanelLive> {
+  let old: PanelLive | undefined
   try {
     const res = await fetch(PANEL_SNAPSHOT, {signal, cache: 'no-store'})
     if (res.ok) {
       const body = (await res.json()) as PanelLive & {snapshotAt?: string}
-      const at = Date.parse(body.snapshotAt ?? '')
-      if (Number.isFinite(at) && Date.now() - at < SNAPSHOT_MAX_AGE) return body
+      const age = Date.now() - Date.parse(body.snapshotAt ?? '')
+      if (age < SNAPSHOT_FRESH) return body
+      if (age <= SNAPSHOT_MAX_AGE) old = body
     }
   } catch (e) {
     if (signal.aborted) throw e
   }
-  return scorecardCall<PanelLive>('/panel/live', {signal}, auth)
+  if (old && !auth) return old
+  try {
+    return await scorecardCall<PanelLive>('/panel/live', {signal}, auth)
+  } catch (e) {
+    if (!old || signal.aborted) throw e
+    return old
+  }
 }
 
 export function usePanelLive() {

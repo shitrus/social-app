@@ -203,7 +203,8 @@ function MyTeamsBar({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const favorites = useFavoriteTeams()
+  const {currentAccount} = useSession()
+  const favorites = useFavoriteTeams(currentAccount?.did)
   const actions = useFavoriteActions()
   return (
     <View
@@ -318,7 +319,8 @@ function EmptyState({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const hasTeams = useFavoriteTeams().length > 0
+  const {currentAccount} = useSession()
+  const hasTeams = useFavoriteTeams(currentAccount?.did).length > 0
   return (
     <View style={[a.p_xl, a.gap_md, a.align_center]}>
       {feedKey === 'live' ? (
