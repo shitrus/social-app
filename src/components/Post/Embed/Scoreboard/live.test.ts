@@ -4,14 +4,16 @@ import {
   getLiveRefreshInterval,
   getRecordRefreshInterval,
   isLiveEntry,
+  isLiveExpected,
   isRecordBehind,
   LIVE_POLL,
   type LiveEntry,
   liveUrl,
   mergeLive,
+  mergePost,
   RECORD_POLL_WITH_LIVE,
 } from './live'
-import {type Game} from './types'
+import {type Game, type Snapshot} from './types'
 
 /** The record as of the last milestone write. */
 const game: Game = {
@@ -171,6 +173,67 @@ describe('mergeLive', () => {
     expect(mergeLive(game, undefined)).toBe(game)
     expect(mergeLive(game, {...entry, home: {score: -1}})).toBe(game)
     expect(mergeLive({...game, updatedAt: 'soon'}, entry).clock).toBe('8:10')
+  })
+})
+
+describe('mergePost', () => {
+  const post: Snapshot = {
+    capturedAt: new Date(Date.parse(game.updatedAt) + 60_000).toISOString(),
+    status: 'live',
+    homeScore: 14,
+    awayScore: 20,
+    period: {number: 3, label: 'Q3'},
+    clock: '7:30',
+  }
+
+  it('takes the state of a post the record is behind', () => {
+    expect(mergePost(game, post)).toMatchObject({
+      clock: '7:30',
+      away: {name: 'Bengals', score: 20},
+    })
+    expect(mergePost(game, {...post, capturedAt: game.updatedAt})).toBe(game)
+  })
+
+  it('stands when the post says the same', () => {
+    expect(mergePost(game, {...post, awayScore: 17, clock: '8:10'})).toBe(game)
+  })
+
+  it('believes no post from the future', () => {
+    expect(mergePost(game, {...post, capturedAt: '2099-01-01T00:00:00Z'})).toBe(
+      game,
+    )
+  })
+
+  it('never lays one over a game that is held up or over', () => {
+    for (const status of ['suspended', 'delayed', 'final']) {
+      const stopped = {...game, status}
+      expect(mergePost(stopped, post)).toBe(stopped)
+    }
+  })
+})
+
+describe('isLiveExpected', () => {
+  it('is for games that are on or about to start', () => {
+    const at = (status: string, minutes = 0) =>
+      isLiveExpected(
+        {...game, status},
+        Date.parse(game.startsAt) + minutes * 60_000,
+      )
+    expect(['live', 'halftime', 'delayed'].map(s => at(s))).toEqual([
+      true,
+      true,
+      true,
+    ])
+    expect(['final', 'postponed', 'suspended'].map(s => at(s))).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect([-90, -30, 30].map(m => at('scheduled', m))).toEqual([
+      false,
+      true,
+      true,
+    ])
   })
 })
 
