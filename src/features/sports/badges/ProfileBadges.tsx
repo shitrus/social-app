@@ -13,7 +13,7 @@ import {type ProfileBadge, useActorBadges} from './useActorBadges'
 
 const ART = 40
 const MAX_SHOWN = 6
-const ITEM_WIDTH = 56
+const ITEM_WIDTH = 64
 
 export function ProfileBadges({did}: {did: string}) {
   const t = useTheme()
@@ -26,8 +26,7 @@ export function ProfileBadges({did}: {did: string}) {
 
   return (
     <View style={[a.gap_xs]}>
-      <Text
-        style={[a.text_sm, a.font_semi_bold, t.atoms.text_contrast_medium]}>
+      <Text style={[a.text_sm, a.font_semi_bold, t.atoms.text_contrast_medium]}>
         {l`Badges`}
       </Text>
       <View style={[a.flex_row, a.flex_wrap, a.align_start, a.gap_sm]}>
@@ -65,8 +64,8 @@ function BadgeItem({badge}: {badge: ProfileBadge}) {
       accessibilityLabel={badge.alt}
       accessibilityHint={l`Opens the badge page in a new tab`}
       onPress={() => void Linking.openURL(badge.pageUrl)}
-      // @ts-expect-error web-only hover tooltip
-      title={badge.alt}
+      // @ts-expect-error web-only, shown on hover (style.css)
+      dataSet={{tooltip: badge.title}}
       style={[a.align_center, a.gap_2xs, {width: ITEM_WIDTH}]}>
       {({hovered, pressed}: {hovered?: boolean; pressed: boolean}) => (
         <>
@@ -88,7 +87,7 @@ function BadgeItem({badge}: {badge: ProfileBadge}) {
             ]}
           />
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             style={[
               a.text_2xs,
               a.text_center,
