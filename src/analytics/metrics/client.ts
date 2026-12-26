@@ -57,6 +57,9 @@ export class MetricsClient<M extends Record<string, any>> {
     payload: M[E],
     metadata: Record<string, any> = {},
   ) {
+    // Without a host there is nowhere to send events, so none are kept
+    if (!env.METRICS_API_HOST) return
+
     this.start()
 
     const e: Event<M> = {

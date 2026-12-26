@@ -24,7 +24,7 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {features, useAnalytics} from '#/analytics'
 import {getTargetedFeatures} from '#/analytics/features'
-import {IS_WEB} from '#/env'
+import {IS_WEB, SENTRY_DSN} from '#/env'
 import {account} from '#/storage'
 
 type Props = NativeStackScreenProps<
@@ -163,18 +163,21 @@ export function BetaFeaturesSettingsScreen({}: Props) {
                   })}
             </Admonition>
 
-            <Button
-              disabled={!canSubmitFeedback}
-              label={l`Share feedback`}
-              size="small"
-              color="primary_subtle"
-              onPress={onPressShareFeedback}
-              style={[a.self_start, a.mt_xs, a.mb_xl]}>
-              <ButtonIcon icon={BubbleInfoIcon} />
-              <ButtonText>
-                <Trans>Share feedback</Trans>
-              </ButtonText>
-            </Button>
+            {/* Hidden without an address to send feedback to */}
+            {!!SENTRY_DSN && (
+              <Button
+                disabled={!canSubmitFeedback}
+                label={l`Share feedback`}
+                size="small"
+                color="primary_subtle"
+                onPress={onPressShareFeedback}
+                style={[a.self_start, a.mt_xs, a.mb_xl]}>
+                <ButtonIcon icon={BubbleInfoIcon} />
+                <ButtonText>
+                  <Trans>Share feedback</Trans>
+                </ButtonText>
+              </Button>
+            )}
 
             {betaFeatures.length < 1 ? (
               <View style={[a.align_center, a.gap_xs, a.py_5xl]}>

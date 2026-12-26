@@ -121,14 +121,17 @@ export function AboutSettingsScreen({}: Props) {
               <Trans>System log</Trans>
             </SettingsList.ItemText>
           </SettingsList.LinkItem>
-          <SettingsList.PressableItem
-            onPress={() => sendErrorReportControl.open()}
-            label={_(msg`Send error report`)}>
-            <SettingsList.ItemIcon icon={BubblesIcon} />
-            <SettingsList.ItemText>
-              <Trans>Send error report</Trans>
-            </SettingsList.ItemText>
-          </SettingsList.PressableItem>
+          {/* Hidden without an address to send reports to */}
+          {!!env.SENTRY_DSN && (
+            <SettingsList.PressableItem
+              onPress={() => sendErrorReportControl.open()}
+              label={_(msg`Send error report`)}>
+              <SettingsList.ItemIcon icon={BubblesIcon} />
+              <SettingsList.ItemText>
+                <Trans>Send error report</Trans>
+              </SettingsList.ItemText>
+            </SettingsList.PressableItem>
+          )}
           {IS_NATIVE && (
             <SettingsList.PressableItem
               onPress={() => onClearImageCache()}
