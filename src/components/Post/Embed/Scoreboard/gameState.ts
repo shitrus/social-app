@@ -48,6 +48,8 @@ export type GameState = {
   period?: {number?: number; label?: string} | string
   result?: GameResult
   stats?: unknown
+  /** A post's own view of the game. */
+  isSnapshot?: boolean
   home: SideState
   away: SideState
 }
@@ -199,9 +201,16 @@ export function getSets(game: GameState): SetScore[] {
     ) {
       return set
     }
-    return /match tie/i.test(oneLine(p.label, 64))
-      ? {home: p.homeTiebreak, away: p.awayTiebreak, decider: true}
-      : {...set, homeTiebreak: p.homeTiebreak, awayTiebreak: p.awayTiebreak}
+    if (!/match tie/i.test(oneLine(p.label, 64)))
+      return {
+        ...set,
+        homeTiebreak: p.homeTiebreak,
+        awayTiebreak: p.awayTiebreak,
+      }
+    // Its points are of today, a post from during it doesn't know them.
+    return game.isSnapshot && game.status !== 'final'
+      ? set
+      : {home: p.homeTiebreak, away: p.awayTiebreak, decider: true}
   })
 }
 
@@ -303,6 +312,48 @@ export function getResumeText(game: GameState, now = Date.now()) {
   }`
 }
 
+const HOUR = 60 * 60_000
+
+/** Whether it starts within the hour, or should have started by now. */
+export function isStartNear(startsAt: string, now = Date.now()) {
+  return Date.parse(startsAt) - now < HOUR
+}
+
+/**
+ * How long to wait before the next look at an event that hasn't begun: `near`
+ * when it is about to start, else until it is, but never long, since a wait
+ * that ends in a hidden tab is started over. False without a start.
+ */
+export function getWaitInterval(
+  startsAt: string,
+  near: number,
+  now = Date.now(),
+) {
+  const wait = Date.parse(startsAt) - now
+  if (Number.isNaN(wait)) return false
+  if (wait < HOUR) return near
+  return Math.min(Math.max(wait - HOUR, 30_000), HOUR / 4)
+}
+
+/**
+ * Whether the words a post came with name this start, "December 20 at 1:00 PM"
+ * or "Nov 29, 11:00 AM": they have it as it was then, in New York's time.
+ */
+export function saysStart(words: string | undefined, startsAt: string) {
+  const d = new Date(startsAt)
+  if (!words || Number.isNaN(d.getTime())) return false
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    d
+      .toLocaleString('en-US', {timeZone: 'America/New_York', ...options})
+      .replace(/\s/g, ' ')
+  const month = part({month: 'short'})
+  const day = part({day: 'numeric'})
+  const time = part({hour: 'numeric', minute: '2-digit'})
+  return new RegExp(`\\b${month}[a-z]* ${day}(,| at) ${time}`).test(
+    words.replace(/\s/g, ' '),
+  )
+}
+
 /**
  * The sides in the order they are listed: away over home, but soccer has the
  * home team first (the card service's rule), and tennis the first player named.
@@ -360,6 +411,17 @@ export function getEarlyEnd(game: GameState) {
     (method === 'retired' || method === 'default' || method === 'walkover')
     ? method
     : undefined
+}
+
+/** Over with no score to show: a walkover, or a forfeit without a point. */
+export function isWithoutScore(game: GameState) {
+  return (
+    getEarlyEnd(game) === 'walkover' ||
+    (game.status === 'final' &&
+      game.result?.method === 'forfeit' &&
+      !game.home.score &&
+      !game.away.score)
+  )
 }
 
 /** The side with more points. */

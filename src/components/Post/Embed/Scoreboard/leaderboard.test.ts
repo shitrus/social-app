@@ -11,6 +11,7 @@ import {
   getLeaderboardAltText,
   getLeaderboardRefreshInterval,
   getNext,
+  getPlaceWidth,
   getProgressLabel,
   getTableDate,
   hasLeaderboardChanged,
@@ -76,6 +77,34 @@ describe('pickRows', () => {
     expect(
       pickRows(board.standings, ['player four']).map(r => r.entrant.name),
     ).toEqual(['Player One', 'Player Two', 'Player Four'])
+  })
+})
+
+describe('getPlaceWidth', () => {
+  it('has room for the widest place in every row', () => {
+    const width = (label: string) =>
+      getPlaceWidth(
+        pickRows(
+          [board.standings[0], {name: 'Chris Kirk', positionLabel: label}],
+          [],
+        ),
+      )
+    expect(['2', 'T2', '18', 'T12', 'T105'].map(width)).toEqual([
+      26, 26, 26, 32, 40,
+    ])
+  })
+})
+
+describe('getLeaderboardRefreshInterval', () => {
+  it('looks again when it is about to start', () => {
+    const every = (now: string) =>
+      getLeaderboardRefreshInterval(
+        {...board, status: 'scheduled'},
+        Date.parse(now),
+      )
+    expect(every('2026-11-05T11:30:00Z')).toBe(60_000)
+    expect(every('2026-11-05T10:55:00Z')).toBe(5 * 60_000)
+    expect(every('2026-11-03T12:00:00Z')).toBe(15 * 60_000)
   })
 })
 
@@ -284,6 +313,21 @@ describe('tables', () => {
     expect(getLeaderboardAltText(posted)).toContain('Standings when posted.')
   })
 
+  it('has not changed when only a name is written in another way', () => {
+    const leader = {...bundesliga.standings[0], name: 'Leverkusen'}
+    const posted = (e: typeof leader) => ({
+      ...snap,
+      standings: [e, ...bundesliga.standings.slice(1)],
+    })
+    expect(hasLeaderboardChanged(bundesliga, posted(leader))).toBe(false)
+    expect(
+      hasLeaderboardChanged(bundesliga, posted({...leader, shortName: 'BVB'})),
+    ).toBe(true)
+    expect(
+      hasLeaderboardChanged(bundesliga, posted({...leader, score: 'P13'})),
+    ).toBe(true)
+  })
+
   it('keeps the highlighted team when its name was changed', () => {
     const match = (b: Leaderboard, names: string[]) =>
       matchHighlight(b, names, snap.standings)
@@ -360,11 +404,39 @@ describe('race weekends', () => {
     )
   })
   it('knows a race called off before it began from one stopped', () => {
-    expect(getBoardPhase(session('race', {status: 'postponed'}))).toBe(
-      'waiting',
-    )
+    // or says nothing when the record can't tell
+    for (const status of ['postponed', 'canceled'])
+      expect(getBoardPhase(session('qualifying', {status}))).toBe(status)
     const lap = {status: 'postponed', progress: {session: 'race', lap: 12}}
     expect(getBoardPhase(session('race', lap))).toBe('stopped')
     expect(getBoardPhase(session('race', {status: 'suspended'}))).toBe('held')
+  })
+  it('takes round 1 of a golf tournament for no sign that it began', () => {
+    const golf = (toPar: number, round = 1): Leaderboard => ({
+      ...board,
+      status: 'canceled',
+      progress: {round},
+      standings: [{name: 'Player One', toPar}],
+    })
+    expect(getBoardPhase(golf(0))).toBe('canceled')
+    expect(getBoardPhase({...golf(0), standings: []})).toBe('canceled')
+    expect(getBoardPhase(golf(-2))).toBe('stopped')
+    expect(getBoardPhase(golf(0, 2))).toBe('stopped')
+  })
+  it('leaves a start out of a posted view that the post did not name', () => {
+    const race = session('race', {status: 'postponed'})
+    const start = (words?: string) =>
+      applyLeaderboardSnapshot(
+        race,
+        {
+          capturedAt: '2026-11-28T12:00:00.000Z',
+          status: 'scheduled',
+          standings: [],
+        },
+        words,
+      ).startsAt
+    expect(start('Race. Starts Nov 29, 11:00 AM.')).toBe(race.startsAt)
+    expect(start('Race. Starts Nov 28, 11:00 AM.')).toBe('')
+    expect(start()).toBe('')
   })
 })

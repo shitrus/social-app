@@ -1,4 +1,9 @@
-import {getStatusWord, isNewStatus} from './gameState'
+import {
+  getStatusWord,
+  getWaitInterval,
+  isNewStatus,
+  saysStart,
+} from './gameState'
 import {
   type Entrant,
   type Leaderboard,
@@ -126,14 +131,22 @@ export function isLeaderboardLive(status: string) {
 }
 
 /** What the words around a board may say, as getPhase for a game. */
-export function getBoardPhase({status, progress}: Leaderboard): Phase {
+export function getBoardPhase(board: Leaderboard): Phase {
+  const {status, progress} = board
   if (status === 'live') return 'live'
   if (status === 'final') return 'final'
   if (status === 'scheduled') return 'waiting'
   if (status !== 'postponed' && status !== 'canceled') return 'held'
-  // Called off, before it began or after.
-  if (progress?.lap || progress?.round) return 'stopped'
-  return status === 'canceled' ? 'off' : 'waiting'
+  // A golf record is in round 1 and everybody even before the first tee time.
+  const hasBegun =
+    !!progress?.lap ||
+    (progress?.round ?? 0) > 1 ||
+    (board.sport === 'golf' &&
+      board.standings.some(
+        e => !!e.thru || !!e.today || !!e.toPar || !!e.rounds?.length,
+      ))
+  if (hasBegun) return 'stopped'
+  return status === 'canceled' ? 'canceled' : 'postponed'
 }
 
 /** Live events refresh every 30s; events about to start check every minute. */
@@ -144,19 +157,23 @@ export function getLeaderboardRefreshInterval(
   if (!board) return false
   if (isLeaderboardLive(board.status)) return 30_000
   if (isUnknownWord(board.status)) return 60_000
-  if (board.status === 'scheduled') {
-    const start = Date.parse(board.startsAt)
-    if (!Number.isNaN(start) && start - now < 60 * 60_000) return 60_000
-  }
+  if (board.status === 'scheduled')
+    return getWaitInterval(board.startsAt, 60_000, now)
   return false
 }
 
 export function applyLeaderboardSnapshot(
   board: Leaderboard,
   snapshot: LeaderboardSnapshot,
+  words?: string,
 ): LeaderboardView {
   return {
     ...board,
+    // Moved since the post, or nobody knows: no start rather than today's.
+    startsAt:
+      snapshot.status !== 'scheduled' || saysStart(words, board.startsAt)
+        ? board.startsAt
+        : '',
     status: snapshot.status,
     standings: snapshot.standings,
     // The session is the record's own, everything else in it is of today.
@@ -168,9 +185,11 @@ export function applyLeaderboardSnapshot(
   }
 }
 
-function sameEntrant(a?: Entrant, b?: Entrant) {
+function sameEntrant(a?: Entrant, b?: Entrant, isTable = false) {
   return (
-    a?.name === b?.name &&
+    // A team whose name is only written in another way keeps its short code.
+    (a?.name === b?.name ||
+      (isTable && !!a?.shortName && a.shortName === b?.shortName)) &&
     (a?.score ?? a?.toPar) === (b?.score ?? b?.toPar) &&
     (a?.thru ?? a?.laps) === (b?.thru ?? b?.laps)
   )
@@ -185,8 +204,10 @@ export function hasLeaderboardChanged(
   const where = (p?: Progress) =>
     getProgressLabel(p && {...p, session: undefined})
   if (where(board.progress) !== where(snapshot.progress)) return true
+  const isTable = board.status === 'standings'
   for (let i = 0; i < 3; i++) {
-    if (!sameEntrant(board.standings[i], snapshot.standings[i])) return true
+    if (!sameEntrant(board.standings[i], snapshot.standings[i], isTable))
+      return true
   }
   return false
 }
@@ -256,6 +277,11 @@ export function pickRows(standings: Entrant[], highlight: string[]): Row[] {
     return [...standings.slice(0, 2), pinned].map(e => toRow(standings, e))
   }
   return top.map(e => toRow(standings, e))
+}
+
+/** Room for the widest place on the card, on one line: "18", "T12", "T105". */
+export function getPlaceWidth(rows: Row[]) {
+  return Math.max(26, ...rows.map(r => 8 + 8 * r.position.length))
 }
 
 export function formatToPar(n: number) {

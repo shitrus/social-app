@@ -34,7 +34,17 @@ export type GameStatus =
  * What the words around a score may say. Only a game that is on is live, and
  * only one that is over and was decided has a final score.
  */
-export type Phase = 'waiting' | 'live' | 'held' | 'final' | 'stopped' | 'off'
+export type Phase =
+  | 'waiting'
+  | 'live'
+  | 'held'
+  | 'final'
+  | 'stopped'
+  /** Called off without a score. Its record can't tell whether play had begun. */
+  | 'postponed'
+  | 'canceled'
+  /** Over without a score: a walkover. */
+  | 'off'
 
 export type Period = {
   number: number

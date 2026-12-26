@@ -39,7 +39,7 @@ import {
   matchHighlight,
 } from './leaderboard'
 import {LeaderboardBody} from './LeaderboardBody'
-import {mergePost} from './live'
+import {isPostNewer, mergePost} from './live'
 import {SetScores} from './SetScores'
 import {
   type Attachment,
@@ -114,7 +114,7 @@ export function ScoreboardEmbed({
   const {
     data: rec,
     isError,
-    isLivePending,
+    isNewestPending,
     pds,
     did,
   } = useScoreRecordQuery(gaveUp ? undefined : attachment.game)
@@ -153,13 +153,15 @@ export function ScoreboardEmbed({
   let label: React.ReactNode
   let detail: string | undefined
   let body: React.ReactNode
-  const isSnapshot = view !== 'now'
+  let isSnapshot = view !== 'now'
   if (rec.kind === 'game' && attachment.kind === 'game') {
     const game = mergePost(rec.value, attachment.snapshot)
+    // The post is ahead of the record: its state, until there is a newer one.
+    if (game !== rec.value) isSnapshot = true
     changed = hasChangedSinceSnapshot(game, attachment.snapshot)
     const shown: GameView =
       changed && isSnapshot
-        ? applySnapshot(game, attachment.snapshot)
+        ? applySnapshot(game, attachment.snapshot, attachment.alt)
         : {...game, isSnapshot}
     const repo = {did, pds}
     phase = getPhase(game)
@@ -175,10 +177,13 @@ export function ScoreboardEmbed({
     )
   } else if (rec.kind === 'leaderboard' && attachment.kind === 'leaderboard') {
     const board = rec.value
-    changed = hasLeaderboardChanged(board, attachment.snapshot)
+    const differs = hasLeaderboardChanged(board, attachment.snapshot)
+    const isBehind = differs && isPostNewer(board, attachment.snapshot)
+    if (isBehind) isSnapshot = true
+    changed = differs && !isBehind
     const shown: LeaderboardView =
-      changed && isSnapshot
-        ? applyLeaderboardSnapshot(board, attachment.snapshot)
+      differs && isSnapshot
+        ? applyLeaderboardSnapshot(board, attachment.snapshot, attachment.alt)
         : {...board, isSnapshot}
     const highlight = matchHighlight(
       shown,
@@ -199,9 +204,10 @@ export function ScoreboardEmbed({
   } else {
     return <>{fallback}</>
   }
-  // The record alone can be minutes behind, so not before the live state has
-  // answered too. Until then both views are the same.
-  if (!view && (changed || !isLivePending)) setView(changed ? 'posted' : 'now')
+  // Not before the newest state is in, which can be a final. Until then the
+  // card says how it stood when posted.
+  if (!view && (changed || !isNewestPending))
+    setView(changed ? 'posted' : 'now')
 
   const card = (
     <CardFrame
@@ -343,8 +349,9 @@ function CardFrame({
         <Text
           numberOfLines={2}
           style={[a.flex_1, a.text_xs, t.atoms.text_contrast_medium]}>
-          {label}
-          {detail ? ` \u00b7 ${detail}` : ''}
+          {/* The switch says it too, so the last play gets the room. */}
+          {changed && detail ? detail : label}
+          {!changed && detail ? ` \u00b7 ${detail}` : ''}
         </Text>
         {changed && (
           <ViewSwitch isSnapshot={isSnapshot} phase={phase} onToggle={toggle} />
@@ -390,8 +397,9 @@ function StateLabel({
   const {t: l} = useLingui()
   const tableDate = table && getTableDate(table)
   if (isSnapshot) {
-    if (phase === 'waiting' || phase === 'off')
-      return l`Not started when posted`
+    if (phase === 'waiting') return l`Not started when posted`
+    if (!isBoard && (phase === 'postponed' || phase === 'canceled'))
+      return l`When posted`
     return isBoard ? l`Standings when posted` : l`Score when posted`
   }
   if (tableDate) return l`Standings on ${formatTableDate(tableDate)}`
@@ -407,8 +415,12 @@ function StateLabel({
       return isBoard ? l`Standings when it stopped` : l`Score when it stopped`
     case 'waiting':
       return l`Not started`
+    case 'postponed':
+      return l`Postponed`
+    case 'canceled':
+      return l`Canceled`
     case 'off':
-      return l`Not played`
+      return l`No score`
   }
 }
 
@@ -424,7 +436,8 @@ function ViewSwitch({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const now = phase === 'live' ? l`Live` : phase === 'final' ? l`Final` : l`Now`
+  const isOver = phase === 'final' || phase === 'off'
+  const now = phase === 'live' ? l`Live` : isOver ? l`Final` : l`Now`
   const items = [
     {word: l`Posted`, label: l`When posted`, isOn: isSnapshot},
     {word: now, label: now, isOn: !isSnapshot},
@@ -543,7 +556,8 @@ function RedZonePill() {
 function StatusPill({game}: {game: GameView}) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const live = isInProgress(game.status)
+  // A break ("STUMPS") can last until tomorrow, so it isn't in the live colors.
+  const live = game.status === 'live' || game.status === 'halftime'
   // Held up and expected back the same day: the colors of a caution flag.
   const held = game.status === 'delayed' && !game.isSnapshot
   let label: string

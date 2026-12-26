@@ -440,6 +440,22 @@ describe('tennis', () => {
         stats: [{$type: LINE_SCORE, periods}],
       }),
     ).toEqual([{home: 13, away: 11, decider: true}])
+    // which a post from during it can't know
+    const match: Game = {
+      ...tennis,
+      status: 'final',
+      stats: [{$type: LINE_SCORE, periods}],
+    }
+    const posted = applySnapshot(match, {
+      capturedAt: '2026-12-24T04:00:00.000Z',
+      status: 'live',
+      homeScore: 1,
+      awayScore: 1,
+      homeScoreDisplay: '1',
+      awayScoreDisplay: '0',
+    })
+    expect(getSets(posted)).toEqual([{home: 1, away: 0}])
+    expect(getAltText(posted)).not.toContain('13')
   })
 
   it('leaves other sports and junk alone', () => {

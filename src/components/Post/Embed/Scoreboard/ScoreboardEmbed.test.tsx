@@ -50,6 +50,7 @@ const bills = {
 const billsPost: Attachment = {
   kind: 'game',
   game: `${NS}.game/nfl-401873122`,
+  alt: 'Bills at Packers. Starts December 13 at 8:20 PM ET.',
   snapshot: {
     capturedAt: '2026-12-14T01:01:26.712Z',
     status: 'scheduled',
@@ -113,15 +114,16 @@ const constructors: Standings = {
 
 let record: unknown
 let liveState: LiveEntry | null | 'silent'
+/** How long the record takes to come. */
+let recordTime: number
 
-function draw(attachment: Attachment) {
-  const client = new QueryClient()
+function draw(attachment: Attachment, client = new QueryClient()) {
   const wrapper = ({children}: PropsWithChildren) => (
     <I18nProvider i18n={i18n}>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </I18nProvider>
   )
-  render(
+  return render(
     <ScoreboardEmbed
       attachment={attachment}
       link={{
@@ -172,7 +174,8 @@ beforeEach(() => {
   jest.setSystemTime(Date.parse('2026-12-14T02:01:00.000Z'))
   record = undefined
   liveState = null
-  jest.spyOn(global, 'fetch').mockImplementation(input => {
+  recordTime = 0
+  jest.spyOn(global, 'fetch').mockImplementation((input, init) => {
     const url = String(input)
     const answer = (status: number, body: unknown) =>
       Promise.resolve({
@@ -197,8 +200,17 @@ beforeEach(() => {
       : liveState === 'silent'
         ? undefined
         : liveState
-    if (value === undefined) return new Promise(() => {})
+    if (value === undefined)
+      return new Promise((_, reject) =>
+        init?.signal?.addEventListener('abort', () =>
+          reject(new Error('aborted')),
+        ),
+      )
     if (value === null) return answer(404, {})
+    if (value === record && recordTime)
+      return new Promise(resolve => {
+        setTimeout(() => void answer(200, {value}).then(resolve), recordTime)
+      })
     return answer(200, value === record ? {value} : value)
   })
 })
@@ -299,6 +311,205 @@ describe('which state a card shows', () => {
     await advance()
     expect(choices()).toEqual([])
     screen.getByText('Q2 · 8:10')
+    // nor calls the post live, and follows once there is something newer
+    screen.getByText('Score when posted')
+    expect(screen.queryByText('LIVE')).toBeNull()
+    liveState = entry('7:40', '2026-12-14T02:01:10.000Z')
+    await advance(15_000)
+    expect(choices()).toEqual(['When posted', 'Live*'])
+  })
+
+  it('follows a race from a post that is newer than the copy at hand', async () => {
+    const racePost = (board: Leaderboard): Attachment => ({
+      kind: 'leaderboard',
+      game: `${NS}.leaderboard/f1-600057448-race`,
+      snapshot: {
+        capturedAt: board.updatedAt.replace('0.000Z', '1.000Z'),
+        status: 'live',
+        standings: board.standings,
+        progress: board.progress,
+      },
+      highlight: [],
+    })
+    const client = new QueryClient()
+    record = race(40, '2026-12-14T02:00:00.000Z')
+    const {unmount} = draw(racePost(record as Leaderboard), client)
+    await advance(20_000)
+    unmount()
+    record = race(42, '2026-12-14T02:01:10.000Z')
+    recordTime = 300
+    draw(racePost(record as Leaderboard), client)
+    await advance()
+    screen.getByText('Lap 42')
+    expect(choices()).toEqual([])
+    await advance(400)
+    screen.getByText('Live standings')
+    record = race(50, '2026-12-14T02:01:40.000Z')
+    await advance(31_000)
+    screen.getByText('Race · Lap 50')
+  })
+
+  it('waits for the record that is being read again', async () => {
+    const client = new QueryClient()
+    record = {
+      ...bills,
+      status: 'scheduled',
+      updatedAt: '2026-12-14T00:00:00.000Z',
+    }
+    const {unmount} = draw(billsPost, client)
+    await advance(20_000)
+    unmount()
+    record = bills
+    recordTime = 400
+    draw(billsPost, client)
+    await advance(100)
+    screen.getByText('Not started when posted')
+    await advance(400)
+    expect(choices()).toEqual(['When posted*', 'Final'])
+    expect(screen.queryByText('40')).toBeNull()
+  })
+
+  it('follows a game it was opened hours before', async () => {
+    jest.setSystemTime(Date.parse('2026-12-13T22:00:00.000Z'))
+    record = {
+      ...bills,
+      status: 'scheduled',
+      updatedAt: '2026-12-13T12:00:00.000Z',
+      home: {...bills.home, score: 0},
+      away: {...bills.away, score: 0},
+    }
+    draw(billsPost)
+    await advance()
+    screen.getByText('Not started')
+    record = live
+    await advance(4 * 60 * 60_000 + 60_000)
+    screen.getByText('LIVE')
+  })
+
+  it('does not wait for a live state that never comes', async () => {
+    record = live
+    liveState = 'silent'
+    draw(livePost)
+    await advance(6_000)
+    screen.getByText('Live score')
+    record = {...live, clock: '7:00', updatedAt: '2026-12-14T02:01:10.000Z'}
+    await advance(16_000)
+    expect(choices()).toEqual(['When posted', 'Live*'])
+  })
+
+  it('takes no post from the future for the newest', async () => {
+    record = live
+    draw({
+      ...livePost,
+      kind: 'game',
+      snapshot: {
+        ...livePost.snapshot,
+        status: 'live',
+        capturedAt: '2099-01-01T00:00:00.000Z',
+        homeScore: 99,
+        awayScore: 7,
+      },
+    })
+    await advance()
+    expect(choices()).toEqual(['When posted*', 'Live'])
+  })
+})
+
+describe('words around the score', () => {
+  it('does not say a game was never started when it was called off', async () => {
+    record = {
+      ...live,
+      status: 'canceled',
+      period: undefined,
+      clock: undefined,
+      home: {...live.home, score: 0},
+      away: {...live.away, score: 0},
+    }
+    draw({
+      ...livePost,
+      kind: 'game',
+      snapshot: {
+        ...livePost.snapshot,
+        status: 'live',
+        homeScore: 0,
+        awayScore: 0,
+      },
+    })
+    await advance()
+    screen.getByText('Score when posted')
+    fireEvent.press(screen.getByTestId('scoreboardEmbed'))
+    screen.getByText('Canceled')
+    expect(alt()).not.toMatch(/Not (started|played)/)
+  })
+
+  it('has a break in play neither in red nor as live', async () => {
+    record = {
+      ...live,
+      sport: 'cricket',
+      league: 'Test',
+      status: 'interval',
+      situation: {state: 'Stumps'},
+    }
+    draw({
+      ...livePost,
+      kind: 'game',
+      snapshot: {
+        ...livePost.snapshot,
+        status: 'interval',
+        homeScore: 3,
+        awayScore: 7,
+      },
+    })
+    await advance()
+    screen.getByText('Score so far')
+    expect(alt()).toMatch(/Score so far\.$/)
+    screen.getByText('STUMPS')
+    // the white dot of the red pill
+    expect(JSON.stringify(screen.toJSON())).not.toContain('"height":6')
+  })
+
+  it('names the session before the starting grid', async () => {
+    record = {
+      ...race(0, '2026-11-08T10:00:00.000Z'),
+      status: 'scheduled',
+      progress: {session: 'sprint'},
+    }
+    draw({
+      kind: 'leaderboard',
+      game: `${NS}.leaderboard/f1-600057448-sprint`,
+      snapshot: {
+        capturedAt: '2026-11-08T10:00:01.000Z',
+        status: 'scheduled',
+        standings: (record as Leaderboard).standings,
+        progress: {session: 'sprint'},
+      },
+      highlight: [],
+    })
+    await advance()
+    screen.getByText('Sprint · Starting grid')
+  })
+
+  it('leaves the room beside the switch to the last play', async () => {
+    const snapshot = {
+      ...livePost.snapshot,
+      status: 'live',
+      homeScore: 3,
+      awayScore: 7,
+      lastPlay: 'Timeout #1 by SEA at 06:47.',
+    }
+    record = {...live, lastPlay: snapshot.lastPlay}
+    draw({...livePost, kind: 'game', snapshot})
+    await advance()
+    screen.getByText('Live score · Timeout #1 by SEA at 06:47.')
+    liveState = {
+      ...entry('7:40', '2026-12-14T02:01:10.000Z'),
+      lastPlay: 'Pass complete.',
+    }
+    await advance(15_000)
+    screen.getByText('Pass complete.')
+    fireEvent.press(screen.getByTestId('scoreboardEmbed'))
+    screen.getByText('Timeout #1 by SEA at 06:47.')
+    expect(alt()).toContain('Score when posted.')
   })
 })
 

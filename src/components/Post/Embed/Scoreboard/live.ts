@@ -10,6 +10,7 @@
  * by the card service's own rule. With no entry it shows the record alone.
  */
 
+import {getUnsetStart, isNewStatus, isStartNear} from './gameState'
 import {
   type Competitor,
   type Game,
@@ -18,13 +19,20 @@ import {
   type Situation,
   type Snapshot,
 } from './types'
-import {getRefreshInterval, isInProgress, laySnapshot} from './utils'
+import {
+  getRefreshInterval,
+  hasChangedSinceSnapshot,
+  isInProgress,
+  laySnapshot,
+} from './utils'
 
 const LIVE_ORIGIN = 'https://scores.professorbutts.com'
 /** An older entry isn't live; the card service answers 404 for it too. */
 export const LIVE_MAX_AGE = 120_000
 /** How often to ask the card service while the game is on or about to start. */
 export const LIVE_POLL = 15_000
+/** A card doesn't wait longer for the live state: then the record is all there is. */
+export const LIVE_TIMEOUT = 5_000
 /** How often to re-read the record while live entries come in. */
 export const RECORD_POLL_WITH_LIVE = 60_000
 
@@ -170,16 +178,43 @@ export function mergeLive(
   }
 }
 
+/** How far a post's clock may be ahead of ours, as in the card service. */
+const FUTURE_SLACK = 60_000
+
 /**
- * The game with the state of a post laid over it when that is the newer one:
- * the bot doesn't write a record for every change, so the record can still be
- * behind a post just made. A record that says the game is over always stands.
+ * Whether a post has a newer state than the record in hand: the bot doesn't
+ * write one for every change, and ours can be an older copy. A record that says
+ * it is over or held up always stands: the bot writes that at once, and stamps
+ * a post a little later than it read the score.
  */
+export function isPostNewer(
+  record: {status: string; updatedAt: string},
+  snapshot: {capturedAt: string},
+  now = Date.now(),
+) {
+  const at = Date.parse(snapshot.capturedAt)
+  return (
+    !isGameOver(record.status) &&
+    (!isNewStatus(record.status) || record.status === 'standings') &&
+    Date.parse(record.updatedAt) < at &&
+    at <= now + FUTURE_SLACK
+  )
+}
+
+/** The game with the state of a post laid over it when that is a newer one. */
 export function mergePost(game: Game, snapshot: Snapshot): Game {
-  return !isGameOver(game.status) &&
-    Date.parse(game.updatedAt) < Date.parse(snapshot.capturedAt)
+  return isPostNewer(game, snapshot) && hasChangedSinceSnapshot(game, snapshot)
     ? laySnapshot(game, snapshot)
     : game
+}
+
+/** Whether there can be a live state: the game is on, or about to start. */
+export function isLiveExpected(game: Game, now = Date.now()) {
+  // Not for a suspended game or one without a time: nothing comes in.
+  if (game.status === 'suspended' || getUnsetStart(game)) return false
+  return game.status === 'scheduled'
+    ? isStartNear(game.startsAt, now)
+    : !isGameOver(game.status)
 }
 
 /** How often to ask for the live state: until it says the game is over. */

@@ -13,10 +13,13 @@ import {
   getStatusReason,
   getStatusWord,
   getUnsetStart,
+  getWaitInterval,
   getWinner,
   hasMissedStart,
   hasStarted,
   isNewStatus,
+  isWithoutScore,
+  saysStart,
 } from './gameState'
 import {isLeaderboardSnapshot} from './leaderboard'
 import {
@@ -148,12 +151,7 @@ export function getRefreshInterval(game: Game | undefined, now = Date.now()) {
       const day = unset.day?.getTime() ?? NaN
       return Math.abs(day - now) < 24 * 60 * 60_000 ? 5 * 60_000 : false
     }
-    const start = Date.parse(game.startsAt)
-    if (Number.isNaN(start)) return false
-    const untilStart = start - now
-    // Within an hour of start (or past it but not yet flipped to live)
-    if (untilStart < 60 * 60_000) return 30_000
-    return false
+    return getWaitInterval(game.startsAt, 30_000, now)
   }
   return false
 }
@@ -190,14 +188,25 @@ export function laySnapshot(game: Game, snapshot: Snapshot): Game {
 /**
  * The game as it was when the post was made: teams and colors from the live
  * record, score and clock from the post's own snapshot. What the record got to
- * know since then stays out: it would tell how the game went.
+ * know since then stays out: it would tell how the game went. So does a start
+ * that isn't in the post's own words: the game may have been moved to it.
  */
-export function applySnapshot(game: Game, snapshot: Snapshot): GameView {
+export function applySnapshot(
+  game: Game,
+  snapshot: Snapshot,
+  words?: string,
+): GameView {
   const posted = laySnapshot(game, snapshot)
+  const isStartKnown = hasStarted(posted) || saysStart(words, game.startsAt)
   // This game is in the win-loss records by now.
   const then = {record: undefined, winner: undefined}
   return {
     ...posted,
+    ...(!isStartKnown && {
+      startsAt: '',
+      startTimeTbd: undefined,
+      startDay: undefined,
+    }),
     home: {...posted.home, ...then},
     away: {...posted.away, ...then},
     // So it is in the score over two legs: "Semifinals · Agg 3-2".
@@ -343,7 +352,7 @@ export function getHeading(game: Game) {
 /** Whether the card shows scores: only when there is one, 0-0 would look like it. */
 export function showsScore(game: Game) {
   const {status} = game
-  if (status === 'scheduled' || getEarlyEnd(game) === 'walkover') return false
+  if (status === 'scheduled' || isWithoutScore(game)) return false
   // Never played, or stopped and called that.
   if (status === 'postponed' || status === 'canceled')
     return game.home.score > 0 || game.away.score > 0
@@ -351,11 +360,15 @@ export function showsScore(game: Game) {
 }
 
 export function getPhase(game: Game): Phase {
-  if (isInProgress(game.status)) return 'live'
-  const isOver = game.status === 'final' || game.status === 'canceled'
-  if (!showsScore(game)) return isOver ? 'off' : 'waiting'
-  if (isNewStatus(game.status)) return 'held'
-  return game.status === 'final' && !getNoResult(game) ? 'final' : 'stopped'
+  const {status} = game
+  if (status === 'live' || status === 'halftime') return 'live'
+  if (!showsScore(game)) {
+    if (status === 'postponed') return 'postponed'
+    if (status === 'canceled') return 'canceled'
+    return status === 'final' ? 'off' : 'waiting'
+  }
+  if (isNewStatus(status)) return 'held'
+  return status === 'final' && !getNoResult(game) ? 'final' : 'stopped'
 }
 
 /** Tennis, while the source gives the points: "Tiebreak 4-2, Zverev serving". */
@@ -487,12 +500,20 @@ export function getStoppedPeriod(game: Game): Period | undefined {
   return label ? {...game.period, label} : undefined
 }
 
-/** How a finished soccer game went on after its time: "AET", "Pens 4-2". */
+/**
+ * How a finished soccer game went on after its time: "AET", "Pens 4-2". The
+ * record has the winner's penalties first; here the home team's are, as on the
+ * card, and there are none when nothing says who won.
+ */
 export function getExtraTime(game: Game) {
   const label = getText(game.period?.label)
-  return game.sport === 'soccer' && /^(aet|pens)\b/i.test(label)
-    ? label
-    : undefined
+  if (game.sport !== 'soccer' || !/^(aet|pens)\b/i.test(label)) return
+  const [, a, b] = /^pens (\d+)-(\d+)$/i.exec(label) ?? []
+  if (!a) return label
+  const winner = getWinner(game)
+  if (!winner) return 'Pens'
+  const [low, high] = [+a, +b].sort((x, y) => x - y)
+  return `Pens ${winner === 'home' ? `${high}-${low}` : `${low}-${high}`}`
 }
 
 function periodName(p?: {label?: string; number?: number}): string {
@@ -540,7 +561,9 @@ const PHASE_WORDS: Record<Phase, string> = {
   held: 'Score so far',
   final: 'Final score',
   stopped: 'Score when it stopped',
-  off: 'Not played',
+  postponed: 'Postponed',
+  canceled: 'Canceled',
+  off: 'No score',
 }
 
 /**
@@ -635,7 +658,8 @@ export function getAltText(game: GameView) {
         : /OT/i.test(game.period?.label || '')
           ? ' in overtime'
           : ''
-      out.push(`Final${how}. ${score()}.`)
+      out.push(`Final${how}.`)
+      if (showsScore(game)) out.push(`${score()}.`)
       const decision = getDecision(game)
       if (decision) out.push(`${decision}.`)
       break
@@ -757,12 +781,21 @@ export function getAltText(game: GameView) {
     }
   }
   if (game.venue) out.push(`${game.venue}.`)
+  const phase = getPhase(game)
+  const isCalledOff = phase === 'postponed' || phase === 'canceled'
   if (game.isSnapshot) {
     out.push(
-      showsScore(game) ? 'Score when posted.' : 'Not started when posted.',
+      showsScore(game)
+        ? 'Score when posted.'
+        : isCalledOff
+          ? 'When posted.'
+          : 'Not started when posted.',
     )
-  } else if (!/Not started yet| when it stopped\./.test(out.join(' '))) {
-    out.push(`${PHASE_WORDS[getPhase(game)]}.`)
+  } else if (
+    !isCalledOff &&
+    !/Not started yet| when it stopped\./.test(out.join(' '))
+  ) {
+    out.push(`${PHASE_WORDS[phase]}.`)
   }
   return out.join(' ')
 }

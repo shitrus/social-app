@@ -6,7 +6,6 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {SCORE_BOT_DID} from '#/lib/scorecard'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
-import {getUnsetStart} from './gameState'
 import {
   getLeaderboardRefreshInterval,
   isLeaderboard,
@@ -17,7 +16,9 @@ import {
   getLiveRefreshInterval,
   getRecordRefreshInterval,
   isLiveEntry,
+  isLiveExpected,
   isRecordBehind,
+  LIVE_TIMEOUT,
   type LiveEntry,
   liveUrl,
   mergeLive,
@@ -29,7 +30,7 @@ import {
   LEADERBOARD_COLLECTION,
   STANDINGS_COLLECTION,
 } from './types'
-import {getRefreshInterval, isGame} from './utils'
+import {isGame} from './utils'
 
 export type ScoreRecord =
   {kind: 'game'; value: Game} | {kind: 'leaderboard'; value: Leaderboard}
@@ -147,8 +148,12 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
   const {data: live, isLoading: isLivePending} = useQuery({
     queryKey: liveQueryKey,
     queryFn: async ({signal}): Promise<LiveEntry | null> => {
+      const limit = new AbortController()
+      const stop = () => limit.abort()
+      signal.addEventListener('abort', stop)
+      setTimeout(stop, LIVE_TIMEOUT)
       const res = await fetch(liveUrl(did!, uri!.rkey), {
-        signal,
+        signal: limit.signal,
         cache: 'no-store',
       })
       if (!res.ok && res.status !== 404)
@@ -164,10 +169,7 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
       did === SCORE_BOT_DID &&
       uri?.collection === GAME_COLLECTION &&
       !!game &&
-      // Not for a suspended game or one without a time: nothing comes in.
-      game.status !== 'suspended' &&
-      !getUnsetStart(game) &&
-      getRefreshInterval(game) !== false,
+      isLiveExpected(game),
     staleTime: 10_000,
     refetchInterval: q => getLiveRefreshInterval(q.state.data),
     retry: 0,
@@ -198,8 +200,11 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
     pds,
     did,
     isError: query.isError || !!pdsError,
-    /** The live state hasn't answered yet, so there may be a newer one than data. */
-    isLivePending,
+    /**
+     * There may be a newer state than data: the record is an older copy that is
+     * being read again, or the live state hasn't answered yet.
+     */
+    isNewestPending: query.isFetching || isLivePending || (!pds && !pdsError),
   }
 }
 

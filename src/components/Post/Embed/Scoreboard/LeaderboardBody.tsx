@@ -13,6 +13,7 @@ import {
   getEntrantScore,
   getFlagPill,
   getNext,
+  getPlaceWidth,
   getProgressLabel,
   getSession,
   isHighlighted,
@@ -105,7 +106,7 @@ function getStatusLine(board: LeaderboardView) {
       .join(' · ')
   }
   if (isStartingGrid(board)) {
-    return ['Starting grid', board.venue].filter(Boolean).join(' · ')
+    return [session, 'Starting grid', board.venue].filter(Boolean).join(' · ')
   }
   return splitProgress(board).line ?? board.venue
 }
@@ -204,6 +205,7 @@ function Rows({rows, highlight}: {rows: Row[]; highlight: string[]}) {
   const t = useTheme()
   const details = rows.map(r => getEntrantDetail(r.entrant))
   const scores = rows.map(r => getEntrantScore(r.entrant))
+  const placeWidth = getPlaceWidth(rows)
   return (
     <View
       style={[a.flex_row, a.gap_sm, {height: ROWS_HEIGHT}]}
@@ -241,7 +243,11 @@ function Rows({rows, highlight}: {rows: Row[]; highlight: string[]}) {
             {maxWidth: '100%', height: ROWS_HEIGHT, gap: ROW_GAP},
           ]}>
           {rows.map((r, i) => (
-            <EntrantName key={`${r.entrant.name}-${i}`} row={r} />
+            <EntrantName
+              key={`${r.entrant.name}-${i}`}
+              row={r}
+              placeWidth={placeWidth}
+            />
           ))}
         </View>
         {details.some(Boolean) && (
@@ -286,7 +292,7 @@ function Rows({rows, highlight}: {rows: Row[]; highlight: string[]}) {
 }
 
 /** Place, color and name. A team that doesn't fit behind the name goes out of sight too. */
-function EntrantName({row}: {row: Row}) {
+function EntrantName({row, placeWidth}: {row: Row; placeWidth: number}) {
   const t = useTheme()
   const {entrant, position, member} = row
   const note = getEntrantNote(entrant)
@@ -300,11 +306,12 @@ function EntrantName({row}: {row: Row}) {
         member && {paddingLeft: 24},
       ]}>
       <Text
+        numberOfLines={1}
         style={[
           a.flex_shrink_0,
           a.text_sm,
           member ? [a.font_normal, t.atoms.text_contrast_medium] : a.font_bold,
-          {width: 26, fontVariant: ['tabular-nums']},
+          {width: placeWidth, fontVariant: ['tabular-nums']},
         ]}>
         {member && position ? `P${position}` : position}
       </Text>
