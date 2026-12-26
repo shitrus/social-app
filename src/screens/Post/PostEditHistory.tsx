@@ -32,6 +32,7 @@ import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
+import {contentViewWithSpoilerCover} from '#/features/sports/spoilerCover'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type Embed as TEmbed, parseEmbed} from '#/types/bsky/post'
@@ -172,11 +173,12 @@ function PostVersion({
             postHref={postHref}
             postUri={post.uri}
           />
-          <ContentHider modui={moderation?.ui('contentView')}>
+          <ContentHider
+            modui={moderation && contentViewWithSpoilerCover(moderation)}>
             {moderation && (
               <PostAlerts
                 post={post}
-                modui={moderation.ui('contentView')}
+                modui={contentViewWithSpoilerCover(moderation)}
                 style={[a.pb_xs]}
               />
             )}

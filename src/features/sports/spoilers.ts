@@ -7,18 +7,17 @@ import {useCallback} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {useLabelerSubscriptionMutation} from '#/state/queries/labeler'
-import {RQKEY_ROOT as POST_FEED_KEY} from '#/state/queries/post-feed'
 import {
   usePreferencesQuery,
   useSetContentLabelMutation,
 } from '#/state/queries/preferences'
-import {postThreadQueryKeyRoot} from '#/state/queries/usePostThread/types'
 import {usePdsClient, useSession} from '#/state/session'
 import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
 import {com} from '#/lexicons'
 import {type PanelGame} from './api'
 import {gameUri} from './FanBlock'
 import {useFavoritesSync} from './favorites'
+import {POST_KEYS} from './postKeys'
 import {ANY_LEAGUE, SPOILER_LABELER_DID} from './spoilerLabels'
 import {
   activeMode,
@@ -48,16 +47,6 @@ const settingsKey = (did: string | undefined) => [
   'spoilers',
   did,
 ]
-/** Everything that shows posts and can have covers. */
-const POST_KEYS = [
-  POST_FEED_KEY,
-  postThreadQueryKeyRoot,
-  'search-posts',
-  'post-quotes',
-  'bookmarks',
-  'grouped-notifications',
-]
-
 /** Loads the account's settings, once per account however many ask. */
 function useSpoilerSettingsSync() {
   const {currentAccount} = useSession()

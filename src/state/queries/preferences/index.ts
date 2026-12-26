@@ -40,11 +40,19 @@ import {
 } from '#/state/queries/preferences/types'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, useChatClient, usePdsClient} from '#/state/session'
-import {applyLabelersToClient, saveLabelers} from '#/state/session/moderation'
+import {
+  applyLabelersToClient,
+  readLabelers,
+  saveLabelers,
+} from '#/state/session/moderation'
 import {useAgeAssurance} from '#/ageAssurance'
 import {makeAgeRestrictedModerationPrefs} from '#/ageAssurance/util'
 import {useAnalytics} from '#/analytics'
-import {noteSpoilerLabelChoice} from '#/features/sports/spoilerLabels'
+import {reloadPosts} from '#/features/sports/postKeys'
+import {
+  noteSpoilerLabelChoice,
+  SPOILER_LABELER_DID,
+} from '#/features/sports/spoilerLabels'
 import {app} from '#/lexicons'
 
 export * from '#/state/queries/preferences/const'
@@ -69,13 +77,18 @@ export function usePreferencesQuery() {
     refetchOnWindowFocus: true,
     queryKey: preferencesQueryKey,
     gcTime: GCTIME.INFINITY,
-    queryFn: async () => {
+    queryFn: async ({client: queryClient}) => {
       if (!client.did) {
         return DEFAULT_LOGGED_OUT_PREFERENCES
       } else {
         const res = await client.call(getPreferences)
 
         const labelerDids = res.moderationPrefs.labelers.map(l => l.did)
+
+        // Posts were asked for without our labeler on a device that didn't know it
+        const isSpoilerLabelerNew =
+          labelerDids.includes(SPOILER_LABELER_DID) &&
+          !readLabelers(client.did)?.includes(SPOILER_LABELER_DID)
 
         // save to local storage to ensure there are labels on initial requests
         saveLabelers(client.did, labelerDids)
@@ -95,6 +108,7 @@ export function usePreferencesQuery() {
         applyLabelersToClient(appviewClient, labelerDids)
         applyLabelersToClient(chatClient, labelerDids)
         noteSpoilerLabelChoice(client.did, res.moderationPrefs.labelers)
+        if (isSpoilerLabelerNew) reloadPosts(queryClient)
 
         /*
          * `BskyPreferences` is now the sdk's own type, so the assembled
