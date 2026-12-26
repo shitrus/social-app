@@ -94,6 +94,9 @@ jest.mock('#/components/Post/Embed/Scoreboard', () => {
 })
 jest.mock('#/components/Toast', () => ({}))
 jest.mock('#/components/Post/Embed/Scoreboard/SetScores', () => ({}))
+jest.mock('../SportsInput', () => ({
+  SportsInput: jest.requireActual<typeof ReactNative>('react-native').TextInput,
+}))
 jest.mock('../FanBlock', () => ({
   FanBlock: () => null,
   gameUri: (rkey: string) => `at://bot/game/${rkey}`,
@@ -258,12 +261,14 @@ let live: PanelGame[] = []
 let finals: PanelGame[] = []
 let leaderboards: Partial<PanelBoard>[] = []
 let teamInfo: Partial<PanelTeam> | undefined
+let found: PanelGame[] = []
 
 function answer(input: RequestInfo | URL) {
   const url = input as string
   requests.push(url)
   if (teamInfo && url.includes('/panel/team'))
     return Promise.resolve(json(teamInfo))
+  if (url.includes('/search')) return Promise.resolve(json({games: found}))
   if (!url.endsWith('live.json')) return Promise.resolve(json({}, 401))
   return Promise.resolve(
     json({
@@ -679,6 +684,28 @@ describe('signed out', () => {
     expect(panel.getByText('Card NBA 101:99')).toBeTruthy()
     expect(requests.filter(url => !url.endsWith('live.json'))).toEqual([])
   })
+})
+
+it('offers no cricket team, the panel has no page for one', async () => {
+  found = [
+    game('England', 'Australia', {
+      league: 'intl',
+      leagueLabel: '🏏 Internationals',
+    }),
+    game('England Rugby', 'Wales', {
+      league: 'sixn',
+      leagueLabel: '🏉 Six Nations',
+    }),
+  ]
+  const panel = openPanel()
+  await settle()
+  await panel.press('Add a team')
+  const input = panel.getByPlaceholderText(/^Add a team/)
+  fireEvent.changeText(input, 'england')
+  fireEvent(input, 'submitEditing')
+  await settle()
+  expect(panel.getByLabelText('Add England Rugby')).toBeTruthy()
+  expect(panel.queryByLabelText('Add England')).toBeNull()
 })
 
 it('uses the labeler of the app', () => {

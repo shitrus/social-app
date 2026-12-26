@@ -545,7 +545,8 @@ export function AddTeam({
         words.some(w => name.toLowerCase().includes(w))
       const first: Candidate[] = []
       for (const g of games) {
-        if (g.kind !== 'game') continue
+        // The bot finds cricket games, but has no page for a cricket team
+        if (g.kind !== 'game' || g.leagueLabel?.startsWith('🏏')) continue
         for (const s of [g.away, g.home]) {
           if (!s?.abbreviation || !s.name || getPlaceholder(s)) continue
           const key = `${g.league}:${s.abbreviation}`
