@@ -72,7 +72,7 @@ function parse(value: unknown): SpoilerSettings | null {
 type RepoAnswer = {
   cid?: string
   value?: unknown
-  records?: {value: Record<string, unknown>}[]
+  records?: {uri: string; value: Record<string, unknown>}[]
   cursor?: string
 }
 /** Asks the account's own server. For a record that isn't there the answer is empty. */

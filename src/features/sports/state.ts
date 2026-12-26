@@ -199,15 +199,20 @@ export function toggleLeagueCollapsed(league: string) {
 /** A team in somebody's top 25. */
 export type RankedTeam = {subject: string; name?: string; note: string}
 
-// A top 25 that isn't saved yet, per account and league. It stays until it's saved or discarded.
+/** A top 25 that isn't saved yet, and the saved one it was made from. */
+export type RankingDraft = {entries: RankedTeam[]; base: RankedTeam[]}
+
+// Per account and league. It stays until it's saved or discarded.
 const DRAFTS_KEY = 'sportsPanel.rankingDraft'
-const drafts = new Map<string, RankedTeam[] | null>()
+const drafts = new Map<string, RankingDraft | null>()
 export function getRankingDraft(did: string | undefined, league: string) {
   if (!did) return null
   const key = `${DRAFTS_KEY}.${did}.${league}`
   let draft = drafts.get(key)
   if (draft === undefined) {
-    draft = read<RankedTeam[] | null>(key, null)
+    const stored = read<RankingDraft | RankedTeam[] | null>(key, null)
+    // Older ones don't say what they were made from, so nothing counts as removed
+    draft = Array.isArray(stored) ? {entries: stored, base: []} : stored
     drafts.set(key, draft)
   }
   return draft
@@ -218,7 +223,7 @@ export function useRankingDraft(did: string | undefined, league: string) {
 export function setRankingDraft(
   did: string,
   league: string,
-  draft: RankedTeam[] | null,
+  draft: RankingDraft | null,
 ) {
   const key = `${DRAFTS_KEY}.${did}.${league}`
   drafts.set(key, draft)
