@@ -6,6 +6,7 @@
 import {useCallback} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {SCORE_BOT_DID} from '#/lib/scorecard'
 import {useLabelerSubscriptionMutation} from '#/state/queries/labeler'
 import {
   usePreferencesQuery,
@@ -13,8 +14,9 @@ import {
 } from '#/state/queries/preferences'
 import {usePdsClient, useSession} from '#/state/session'
 import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
+import {LEADERBOARD_COLLECTION} from '#/components/Post/Embed/Scoreboard/types'
 import {com} from '#/lexicons'
-import {type PanelGame} from './api'
+import {type PanelBoard, type PanelGame} from './api'
 import {gameUri} from './FanBlock'
 import {useFavoritesSync} from './favorites'
 import {POST_KEYS} from './postKeys'
@@ -127,6 +129,7 @@ export function useSpoilerMode() {
   const {hasSession, currentAccount} = useSession()
   const did = currentAccount?.did
   const {data: preferences, isPending} = usePreferencesQuery()
+  const queryClient = useQueryClient()
   const subscribe = useLabelerSubscriptionMutation()
   const setLabel = useSetContentLabelMutation()
   const settings = useSpoilerSettings(did)
@@ -166,7 +169,11 @@ export function useSpoilerMode() {
     /** Whether the account's settings are here. Before that nothing can be changed. */
     ready: isRead,
     failed: !isRead && failureCount > 0,
-    retry: () => void refetch(),
+    /** Asks at once. A try that waits for its turn would be kept otherwise. */
+    retry: () =>
+      void queryClient
+        .cancelQueries({queryKey: settingsKey(did)})
+        .then(() => refetch()),
     busy,
     setMode,
   }
@@ -179,7 +186,24 @@ export type GameCover = {
 }
 
 /** Whether a game's score is covered in the panel, and the way to cover or show this one game. */
-export function useGameCover(game: PanelGame): GameCover {
+export function useGameCover(game: PanelGame) {
+  const keys = [game.away, game.home]
+    .filter(s => s?.abbreviation && !getPlaceholder(s))
+    .map(s => teamKey(game.league, s.abbreviation as string))
+  return useCover(gameUri(game.rkey), keys)
+}
+
+/** The same for a leaderboard once it has started. It's nobody's team, so only the mode for all games covers it. */
+export function useBoardCover({rkey, status}: PanelBoard): GameCover {
+  const uri = `at://${SCORE_BOT_DID}/${LEADERBOARD_COLLECTION}/${rkey}`
+  const cover = useCover(uri, [])
+  const {pending, mode, ready, failed} = useSpoilerMode()
+  const isMyTeams = !pending && (ready || failed) && mode === 'myTeams'
+  const isOpen = status === 'scheduled' || isMyTeams
+  return isOpen ? {covered: false} : cover
+}
+
+function useCover(uri: string, keys: string[]): GameCover {
   const {hasSession, currentAccount} = useSession()
   const did = currentAccount?.did
   const settings = useSpoilerSettings(did)
@@ -190,10 +214,6 @@ export function useGameCover(game: PanelGame): GameCover {
   // While it isn't known whose games to cover, nothing is given away
   if (pending) return {covered: true}
   if (!hasSession || !available || mode === 'off') return {covered: false}
-  const uri = gameUri(game.rkey)
-  const keys = [game.away, game.home]
-    .filter(s => s?.abbreviation && !getPlaceholder(s))
-    .map(s => teamKey(game.league, s.abbreviation as string))
   const favs = favoriteKeys(favorites)
   const now = {...settings, mode}
   const covered = isGameCovered(uri, keys, now, favs)

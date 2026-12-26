@@ -136,6 +136,7 @@ jest.mock('#/state/util', () => ({
 }))
 
 const LABELER = 'did:plc:fmnlag6dlehqu4734z3npiuv'
+const BOT = 'did:plc:kh6nd4blegayjjicfmda2ra6'
 const SPOILERS = 'com.professorbutts.sports.spoilers'
 type Settings = {mode: string; games: {game: string; cover: boolean}[]}
 
@@ -383,6 +384,56 @@ describe('a covered game in the panel', () => {
   })
 })
 
+describe('a leaderboard', () => {
+  const board = {
+    league: 'f1',
+    leagueLabel: 'F1',
+    startsAt: '',
+    rows: Array.from({length: 7}, (_, i) => ({
+      position: i + 1,
+      name: `Driver ${i}`,
+      score: `+${i}.1`,
+    })),
+  }
+  beforeEach(() => {
+    finals = []
+    live = []
+    leaderboards = [
+      {...board, rkey: 'gp', name: 'Abu Dhabi Grand Prix', status: 'final'},
+    ]
+  })
+
+  it('is covered with all games, until a tap shows it', async () => {
+    record = allGames()
+    const panel = openPanel()
+    await settle()
+    expect(panel.getByText('Abu Dhabi Grand Prix')).toBeTruthy()
+    expect(panel.says()).not.toMatch(/Driver|\.1/)
+    expect(panel.queryByText('Show more')).toBeNull()
+    await panel.press('Show the score of Abu Dhabi Grand Prix')
+    expect(panel.getByText('Driver 0')).toBeTruthy()
+    const game = `at://${BOT}/com.professorbutts.sports.leaderboard/gp`
+    expect(writes).toEqual([{mode: 'all', games: [{game, cover: false}]}])
+    await panel.press('Cover the score of Abu Dhabi Grand Prix')
+    expect(panel.says()).not.toContain('Driver')
+  })
+
+  it('stays open with my teams, and before it starts', async () => {
+    record = {value: {mode: 'myTeams', games: []}, cid: 'cid'}
+    const panel = openPanel()
+    await settle()
+    expect(panel.getByText('Driver 0')).toBeTruthy()
+    expect(panel.queryByLabelText(/the score of/)).toBeNull()
+
+    mockDid = `did:plc:visitor${++visitor}`
+    record = allGames()
+    leaderboards = [{...leaderboards[0], status: 'scheduled'}]
+    const second = openPanel()
+    await settle()
+    expect(second.getByText('Driver 0')).toBeTruthy()
+  })
+})
+
 describe('mode Off', () => {
   it.each(['ignore', undefined])('has no eyes (%s)', async label => {
     record = allGames([{game: 'at://bot/game/Lakers', cover: true}])
@@ -432,6 +483,17 @@ describe("the account's settings", () => {
     expect(
       panel.getByLabelText('Cover the score of Bulls at Heat'),
     ).toBeTruthy()
+  })
+
+  it('are asked for at once with Try again, also while the next try waits', async () => {
+    record = allGames()
+    isServerDown = true
+    const panel = openPanel()
+    // Three have failed, and the fourth is eight seconds away
+    await settle(8_000)
+    isServerDown = false
+    await panel.press(/Try again$/)
+    expect(panel.getByLabelText('Spoiler mode: All games')).toBeTruthy()
   })
 
   it('are not replaced when another device has changed them since', async () => {

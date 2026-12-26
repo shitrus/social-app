@@ -61,7 +61,7 @@ import {
 } from './panelText'
 import {RankingsSection, useFollowerCount} from './Rankings'
 import {SignInForTeams} from './SignInForTeams'
-import {type GameCover, useGameCover} from './spoilers'
+import {type GameCover, useBoardCover, useGameCover} from './spoilers'
 import {SpoilerRow} from './SpoilerToggle'
 import {SportsInput} from './SportsInput'
 import {
@@ -209,7 +209,13 @@ function ExpandedGame({game}: {game: PanelGame}) {
 }
 
 /** Covers or shows one game's score, here and in posts, against what spoiler mode would do. */
-function SpoilerEye({game, cover}: {game: PanelGame; cover: GameCover}) {
+function SpoilerEye({
+  game,
+  cover,
+}: {
+  game: Pick<PanelGame, 'title'>
+  cover: GameCover
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const {covered, eye} = cover
@@ -239,7 +245,13 @@ function SpoilerEye({game, cover}: {game: PanelGame; cover: GameCover}) {
 }
 
 /** In a covered score's place. A tap shows this one game, like the eye. */
-function CoveredScore({game, cover}: {game: PanelGame; cover: GameCover}) {
+function CoveredScore({
+  game,
+  cover,
+}: {
+  game: Pick<PanelGame, 'title'>
+  cover: GameCover
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
   return (
@@ -725,8 +737,10 @@ function BoardCard({board}: {board: PanelBoard}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const [all, setAll] = useState(false)
+  const cover = useBoardCover(board)
   const folded = useCollapsedLeagues().includes(board.league)
-  const rows = folded ? [] : all ? board.rows : board.rows.slice(0, BOARD_LIMIT)
+  const hidden = folded || cover.covered
+  const rows = hidden ? [] : all ? board.rows : board.rows.slice(0, BOARD_LIMIT)
   return (
     <View style={[a.gap_2xs]}>
       <LeagueHeading
@@ -750,6 +764,10 @@ function BoardCard({board}: {board: PanelBoard}) {
             ]}>
             {boardStatusText(board)}
           </Text>
+          {cover.covered ? (
+            <CoveredScore game={{title: board.name}} cover={cover} />
+          ) : null}
+          <SpoilerEye game={{title: board.name}} cover={cover} />
         </View>
       )}
       {rows.map((r, i) => (
@@ -765,7 +783,7 @@ function BoardCard({board}: {board: PanelBoard}) {
           <Text style={[a.text_xs]}>{r.score}</Text>
         </View>
       ))}
-      {!folded && board.rows.length > BOARD_LIMIT && (
+      {!hidden && board.rows.length > BOARD_LIMIT && (
         <TextToggle
           label={all ? l`Show less` : l`Show more`}
           onPress={() => setAll(v => !v)}
