@@ -35,6 +35,8 @@ export type PanelGame = {
   gameId: string
   status: string
   startsAt: string
+  /** When its score was last read. */
+  at?: string
   period?: string
   clock?: string
   line: string

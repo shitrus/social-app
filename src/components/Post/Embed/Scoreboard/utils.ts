@@ -2,6 +2,7 @@ import {AtUri} from '@atproto/syntax'
 
 import {contrastRatio} from '#/alf/util/colorGeneration'
 import {
+  type GameState,
   getDecision,
   getEarlyEnd,
   getGameNumberLabel,
@@ -350,12 +351,12 @@ export function getHeading(game: Game) {
 }
 
 /** Whether the card shows scores: only when there is one, 0-0 would look like it. */
-export function showsScore(game: Game) {
+export function showsScore(game: GameState) {
   const {status} = game
   if (status === 'scheduled' || isWithoutScore(game)) return false
   // Never played, or stopped and called that.
   if (status === 'postponed' || status === 'canceled')
-    return game.home.score > 0 || game.away.score > 0
+    return !!game.home.score || !!game.away.score
   return !isNewStatus(status) || hasStarted(game)
 }
 

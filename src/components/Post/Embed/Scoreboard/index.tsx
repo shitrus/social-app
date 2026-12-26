@@ -234,6 +234,7 @@ export function ScoreboardEmbed({
           uri={attachment.game}
           live={isInProgress(status)}
           enabled={status !== 'scheduled'}
+          over={status === 'final'}
         />
       </View>
     </View>

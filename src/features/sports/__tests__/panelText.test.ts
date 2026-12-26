@@ -1,9 +1,16 @@
-import {type PanelGame} from '../api'
+import {type PanelBoard, type PanelGame} from '../api'
 import {
+  boardStatusText,
   coveredStatusText,
+  dayText,
   gameFromList,
   noteText,
+  scoreTime,
+  shorten,
+  sortLive,
+  startText,
   statusText,
+  tablePoints,
 } from '../panelText'
 
 const START = '2026-12-24T07:28:00.000Z'
@@ -137,4 +144,90 @@ describe('panel rows', () => {
     expect(status).toMatch(/\d:28/)
     expect(note).toBe('')
   })
+})
+
+describe('a start', () => {
+  const now = new Date(2026, 11, 24, 20, 0).getTime()
+  const start = (...at: [number, number, number, number]) =>
+    startText(new Date(...at, 0).toISOString(), now)
+
+  it.each([
+    ['today, by its time', start(2026, 11, 24, 23), /^11:00.PM$/],
+    [
+      'within six days, by the weekday',
+      start(2026, 11, 30, 13),
+      /^Wed.1:00.PM$/,
+    ],
+    [
+      'a week away, with its date',
+      start(2026, 11, 31, 13),
+      /^Thu,.Dec.31, 1:00.PM$/,
+    ],
+    [
+      'next year, with its date',
+      start(2027, 0, 1, 16),
+      /^Fri,.Jan.1, 4:00.PM$/,
+    ],
+  ])('%s', (_, text, expected) => {
+    expect(text).toMatch(expected)
+    // Only between the date and the time can it go on in a new line
+    expect(text.split(' ')).toHaveLength(
+      text.includes(', 1') || text.includes(', 4') ? 2 : 1,
+    )
+  })
+
+  it('gives a finished game its day', () => {
+    const startsAt = new Date(2026, 11, 22, 19).toISOString()
+    expect(dayText(game('final', {startsAt}))).toBe('Dec\u00a022')
+  })
+})
+
+describe("a score's time", () => {
+  const at = new Date(2026, 11, 26, 20, 14).toISOString()
+  const after = (minutes: number, g = game('live', {at})) =>
+    scoreTime(g, Date.parse(at) + minutes * 60e3)
+
+  it('is said once it is more than 3 minutes ago', () => {
+    expect(after(3)).toBeUndefined()
+    expect(after(3.1)).toMatch(/^8:14.PM$/)
+  })
+  it('is not said when it is not known', () => {
+    expect(after(60, game('live'))).toBeUndefined()
+  })
+})
+
+describe('a list of games', () => {
+  const list = (leagues: string) =>
+    [...leagues].map((league, i) => game('live', {league, rkey: `${i}`}))
+  const keys = (games: PanelGame[]) => games.map(g => g.rkey).join('')
+
+  it("has the person's teams first, then ranked ones", () => {
+    const games = list('abcd')
+    games[1].home = {...games[1].home, rank: 4}
+    games[3].home = {...games[3].home, rank: 1}
+    const mine = [{league: 'c', team: 'STAN'}]
+    expect(keys(sortLive(games, mine))).toBe('2130')
+    expect(keys(sortLive(games, []))).toBe('1302')
+  })
+
+  it('is cut after the games to see, and folded leagues make room', () => {
+    expect(keys(shorten(list('aaabbc'), [], 3))).toBe('012')
+    expect(keys(shorten(list('aaabbc'), ['a'], 2))).toBe('01234')
+    expect(keys(shorten(list('aaabbc'), ['a', 'b'], 2))).toBe('012345')
+  })
+})
+
+it('gives the points of a table that does not say them', () => {
+  const row = {name: 'Arsenal', mine: true}
+  expect(tablePoints({...row, score: 'P16 W11 D4 L1', points: 37})).toBe(37)
+  expect(tablePoints({...row, score: '17 pts', points: 17})).toBeUndefined()
+  expect(tablePoints({...row, score: '9-5'})).toBeUndefined()
+})
+
+it.each([
+  ['live', 'Live'],
+  ['final', 'Final'],
+  ['suspended', 'Suspended'],
+])('says that a %s leaderboard is %s', (status, text) => {
+  expect(boardStatusText({status, startsAt: START} as PanelBoard)).toBe(text)
 })

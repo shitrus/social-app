@@ -5,8 +5,9 @@ import {I18nProvider} from '@lingui/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {act, fireEvent, render} from '@testing-library/react-native'
 
-import {type PanelGame} from '../api'
+import {type PanelBoard, type PanelGame, type PanelTeam} from '../api'
 import {SportsPanel} from '../SportsPanel'
+import {addFavoriteTeam} from '../state'
 
 // The panel's look isn't under test
 jest.mock('#/alf', () => ({
@@ -91,6 +92,7 @@ jest.mock('#/components/Post/Embed/Scoreboard', () => {
     ),
   }
 })
+jest.mock('#/components/Toast', () => ({}))
 jest.mock('#/components/Post/Embed/Scoreboard/SetScores', () => ({}))
 jest.mock('../FanBlock', () => ({
   FanBlock: () => null,
@@ -122,6 +124,9 @@ jest.mock('#/state/queries/post-feed', () => ({
 jest.mock('#/state/queries/usePostThread/types', () => ({
   postThreadQueryKeyRoot: 'post-thread',
 }))
+/** What the app's clock says; it goes on once a minute. */
+let mockNow = 0
+jest.mock('#/state/shell', () => ({useTickEveryMinute: () => mockNow}))
 const mockSignIn = jest.fn()
 jest.mock('#/state/shell/logged-out', () => ({
   useLoggedOutViewControls: () => ({requestSwitchToAccount: mockSignIn}),
@@ -148,7 +153,10 @@ let requests: string[] = []
 let visitor = 0
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {status})
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {'content-type': 'application/json'},
+  })
 
 jest.mock('#/state/queries/preferences', () => ({
   usePreferencesQuery: () => ({
@@ -224,7 +232,11 @@ const side = (name: string, score: number) => ({
   abbreviation: name.slice(0, 3).toUpperCase(),
   score,
 })
-const game = (away: string, home: string, more: Partial<PanelGame> = {}) => ({
+const game = (
+  away: string,
+  home: string,
+  more: Partial<PanelGame> = {},
+): PanelGame => ({
   kind: 'game',
   rkey: away,
   league: 'nba',
@@ -240,18 +252,26 @@ const game = (away: string, home: string, more: Partial<PanelGame> = {}) => ({
   ...more,
 })
 
+/** The panel's list, and what the bot knows about any team. */
+let live: PanelGame[] = []
+let finals: PanelGame[] = []
+let leaderboards: Partial<PanelBoard>[] = []
+let teamInfo: Partial<PanelTeam> | undefined
+
 function answer(input: RequestInfo | URL) {
   const url = input as string
   requests.push(url)
+  if (teamInfo && url.includes('/panel/team'))
+    return Promise.resolve(json(teamInfo))
   if (!url.endsWith('live.json')) return Promise.resolve(json({}, 401))
   return Promise.resolve(
     json({
       snapshotAt: new Date().toISOString(),
       feedAt: null,
-      live: [game('Bulls', 'Heat', {status: 'live', period: 'OT'})],
-      finals: [game('Lakers', 'Nets')],
+      live,
+      finals,
       upcoming: [],
-      leaderboards: [],
+      leaderboards,
     }),
   )
 }
@@ -297,6 +317,11 @@ beforeEach(() => {
   answersAfter = 0
   writes = []
   requests = []
+  live = [game('Bulls', 'Heat', {status: 'live', period: 'OT'})]
+  finals = [game('Lakers', 'Nets')]
+  leaderboards = []
+  teamInfo = undefined
+  mockNow = Date.now()
   jest.spyOn(globalThis, 'fetch').mockImplementation(answer)
 })
 afterEach(() => {
@@ -454,6 +479,118 @@ describe("the account's settings", () => {
     await settle()
     expect(second.getByLabelText('Spoiler mode: My teams')).toBeTruthy()
     expect(writes).toEqual([])
+  })
+})
+
+describe('what the panel says', () => {
+  beforeEach(() => {
+    mockLabel = undefined
+    live = []
+    finals = []
+  })
+
+  it("shows six live games, a person's team first, and the rest on demand", async () => {
+    live = Array.from({length: 9}, (_, i) =>
+      game(`T${i}`, 'Heat', {status: 'live', period: 'Q1', line: `Row ${i}`}),
+    )
+    live[7].home.rank = 3
+    live[8] = {...live[8], league: 'nfl', leagueLabel: 'NFL'}
+    live[8].away.abbreviation = 'CIN'
+    record = {value: {mode: 'off', games: []}, cid: 'cid'}
+    addFavoriteTeam(mockDid, {league: 'nfl', team: 'CIN', name: 'Bengals'})
+    const panel = openPanel()
+    await settle()
+    const rows = () =>
+      panel
+        .getAllByLabelText(/^Row \d/)
+        .map(x => /\d/.exec(x.props.accessibilityLabel as string)![0])
+        .join('')
+    expect(rows()).toBe('870123')
+    fireEvent.press(panel.getByText('Show all 9'))
+    expect(rows()).toBe('870123456')
+    fireEvent.press(panel.getByText('Show less'))
+    expect(rows()).toBe('870123')
+  })
+
+  it('counts all games of a folded league and shows others in their place', async () => {
+    finals = [
+      ...Array.from({length: 7}, (_, i) => game(`T${i}`, 'Heat')),
+      game('Bengals', 'Bears', {league: 'nfl', leagueLabel: 'NFL'}),
+    ]
+    const panel = openPanel()
+    await settle()
+    expect(panel.queryByText('Bengals')).toBeNull()
+    await panel.press('Hide 🏀 NBA')
+    expect(panel.getByText('🏀 NBA · 7')).toBeTruthy()
+    expect(panel.getByText('Bengals')).toBeTruthy()
+    expect(panel.queryByText(/^Show all/)).toBeNull()
+    expect(
+      panel.getByLabelText('Show 🏀 NBA').props.accessibilityState,
+    ).toMatchObject({expanded: false})
+    await panel.press('Show 🏀 NBA')
+  })
+
+  it('lists the home team first in soccer, and no 0-0 of a game that was not played', async () => {
+    const none = {
+      sport: 'soccer',
+      away: side('Leeds', 0),
+      home: side('Aston Villa', 0),
+    }
+    finals = [game('a', 'b', {...none, status: 'canceled', period: undefined})]
+    const panel = openPanel()
+    await settle()
+    const says = panel.says()
+    expect(says.indexOf('"Aston Villa"')).toBeGreaterThan(0)
+    expect(says.indexOf('"Aston Villa"')).toBeLessThan(says.indexOf('"Leeds"'))
+    expect(panel.queryAllByText('0')).toEqual([])
+  })
+
+  it('says how old a live score is, as time goes on', async () => {
+    const at = new Date(mockNow).toISOString()
+    live = [game('Bulls', 'Heat', {status: 'live', period: 'Q1', at})]
+    const panel = openPanel()
+    await settle()
+    expect(panel.queryByText(/^as of/)).toBeNull()
+    mockNow += 4 * 60e3
+    await panel.press('Hide 🏀 NBA')
+    await panel.press('Show 🏀 NBA')
+    expect(panel.getByText(/^as of \d+:\d\d.[AP]M$/)).toBeTruthy()
+  })
+
+  it("says a team's league, the day of its last game, and its points", async () => {
+    teamInfo = {
+      leagueLabel: '⚽ EPL',
+      team: {name: 'Arsenal', abbreviation: 'ARS'},
+      live: null,
+      last: game('Arsenal', 'Leeds', {startsAt: '2026-12-22T17:00:00.000Z'}),
+      next: null,
+      standings: {
+        rkey: 't',
+        league: 'epl',
+        name: 'Table',
+        rows: [
+          {name: 'Arsenal', score: 'P16 W11 D4 L1', points: 37, mine: true},
+        ],
+      },
+    }
+    const panel = openPanel()
+    await settle()
+    expect(panel.says()).toMatch(/"Arsenal",.*⚽\sEPL/)
+    expect(panel.getByText(/^Last, Dec\s22$/)).toBeTruthy()
+    fireEvent.press(panel.getByText('Standings'))
+    expect(panel.getByText('37 pts')).toBeTruthy()
+  })
+
+  it('says whether a leaderboard is still going', async () => {
+    const board = {league: 'pga', leagueLabel: 'PGA', rows: [], startsAt: ''}
+    leaderboards = [
+      {...board, rkey: 'a', name: 'Open', status: 'live'},
+      {...board, rkey: 'b', name: 'Masters', status: 'final'},
+    ]
+    const panel = openPanel()
+    await settle()
+    expect(panel.getByText('Live')).toBeTruthy()
+    expect(panel.getAllByText('Final')).toHaveLength(1)
   })
 })
 

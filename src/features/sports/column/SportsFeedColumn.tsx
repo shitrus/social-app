@@ -250,7 +250,7 @@ function MyTeamsBar({
           <ButtonText>{adding ? l`Done` : l`Add team`}</ButtonText>
         </Button>
       </View>
-      {adding ? <AddTeam favorites={favorites} /> : null}
+      {adding ? <AddTeam favorites={favorites} focus /> : null}
     </View>
   )
 }
