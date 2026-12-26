@@ -228,7 +228,7 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object'
 
 /** An error whose message is already a sentence for people. */
-class ServiceError extends Error {}
+export class ServiceError extends Error {}
 
 /** The error for a failed answer of the scorecard service or sports index. */
 export function serviceError(status: number) {

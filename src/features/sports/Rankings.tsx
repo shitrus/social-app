@@ -11,9 +11,9 @@
  */
 
 import {useEffect, useMemo, useRef, useState} from 'react'
-import {Pressable, TextInput, View} from 'react-native'
-import {Image} from 'expo-image'
+import {Pressable, View} from 'react-native'
 import {type $Typed} from '@atproto/lex'
+import {t as translate} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {countGraphemes} from 'unicode-segmenter/grapheme'
@@ -23,6 +23,7 @@ import {
   SCORE_BOT_DID,
   scorecardCall,
   searchScorecards,
+  ServiceError,
 } from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
@@ -35,8 +36,17 @@ import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
 import {Text} from '#/components/Typography'
+import {IS_WEB_TOUCH_DEVICE} from '#/env'
 import {com} from '#/lexicons'
 import {type PanelTeam, sportsIndexCall, useScorecardAuth} from './api'
+import {SportsInput} from './SportsInput'
+import {
+  getRankingDraft,
+  type RankedTeam as Entry,
+  setRankingDraft,
+  useRankingDraft,
+} from './state'
+import {TeamLogo} from './TeamLogo'
 
 const LIST = 'com.professorbutts.sports.list'
 const ITEM = 'com.professorbutts.sports.listitem'
@@ -60,10 +70,11 @@ export const RANK_LEAGUES: {key: string; label: string}[] = [
 export function teamUri(league: string, abbr: string) {
   return `at://${SCORE_BOT_DID}/${TEAM}/${league}-${abbr.toLowerCase()}`
 }
-export function parseTeamUri(uri: string): {league: string; abbr: string} | null {
-  const m = /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9]+)$/i.exec(
-    uri,
-  )
+export function parseTeamUri(
+  uri: string,
+): {league: string; abbr: string} | null {
+  const m =
+    /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9]+)$/i.exec(uri)
   return m ? {league: m[1], abbr: m[2]} : null
 }
 const listRkey = (league: string) => `ranking-${league}`
@@ -149,24 +160,12 @@ function Muted({children}: {children: React.ReactNode}) {
   )
 }
 
-function Logo({uri}: {uri?: string}) {
-  if (!uri) return <View style={{width: LOGO, height: LOGO}} />
-  return (
-    <Image
-      source={{uri}}
-      style={{width: LOGO, height: LOGO}}
-      contentFit="contain"
-      accessibilityIgnoresInvertColors
-    />
-  )
-}
-
 function TeamName({subject, fallback}: {subject: string; fallback?: string}) {
   const {data} = useTeamInfo(subject)
   const ref = parseTeamUri(subject)
   return (
     <>
-      <Logo uri={data?.logoUrl} />
+      <TeamLogo uri={data?.logoUrl} size={LOGO} />
       <Text numberOfLines={1} style={[a.flex_1, a.text_sm]}>
         {data?.name || fallback || ref?.abbr.toUpperCase() || subject}
       </Text>
@@ -187,12 +186,13 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{selected}}
+      aria-pressed={selected}
       onPress={onPress}
       style={[
+        a.justify_center,
         a.rounded_full,
         a.border,
-        {paddingHorizontal: 8, paddingVertical: 2},
+        {paddingHorizontal: 8, minHeight: 24},
         selected
           ? {
               backgroundColor: t.palette.primary_500,
@@ -214,8 +214,6 @@ function Chip({
 
 /* --- my top 25 --- */
 
-type Entry = {subject: string; name?: string; note: string}
-
 function sameEntries(x: Entry[], y: Entry[]) {
   return (
     x.length === y.length &&
@@ -234,7 +232,6 @@ function TeamSearch({
   full: boolean
   onAdd: (e: Entry) => void
 }) {
-  const t = useTheme()
   const {t: l} = useLingui()
   const auth = useScorecardAuth()
   const [query, setQuery] = useState('')
@@ -281,33 +278,31 @@ function TeamSearch({
 
   return (
     <View style={[a.gap_xs]}>
-      <TextInput
+      <SportsInput
         accessibilityLabel={l`Add a team to your ranking`}
         placeholder={
-          full ? l`Your top 25 is full` : l`Add a team, then press Enter`
+          full
+            ? l`Your top 25 is full`
+            : IS_WEB_TOUCH_DEVICE
+              ? l`Add a team`
+              : l`Add a team, then press Enter`
         }
+        enterKeyHint="search"
         editable={!full}
-        placeholderTextColor={t.atoms.text_contrast_low.color}
         value={query}
         onChangeText={v => {
           setQuery(v)
           if (!v) setResults(null)
         }}
         onSubmitEditing={onSubmit}
-        style={[
-          a.text_sm,
-          a.rounded_sm,
-          a.border,
-          a.px_sm,
-          a.py_xs,
-          t.atoms.text,
-          t.atoms.border_contrast_low,
-        ]}
       />
       {error ? <Muted>{error}</Muted> : null}
       {results?.length === 0 && (
         <Muted>
-          <Trans>No teams in this league found. Search finds teams with a game this week.</Trans>
+          <Trans>
+            No teams in this league found. Search finds teams with a game this
+            week.
+          </Trans>
         </Muted>
       )}
       {results?.map(e => (
@@ -355,7 +350,8 @@ function EntryRow({
   const t = useTheme()
   const {t: l} = useLingui()
   const [noteOpen, setNoteOpen] = useState(!!entry.note)
-  const over = countGraphemes(entry.note) > NOTE_MAX
+  const length = countGraphemes(entry.note)
+  const over = length > NOTE_MAX
   return (
     <View style={[a.gap_2xs]}>
       <View style={[a.flex_row, a.align_center, a.gap_xs]}>
@@ -372,7 +368,9 @@ function EntryRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={l`Add a note`}
-          onPress={() => setNoteOpen(v => !v)}>
+          aria-expanded={noteOpen}
+          onPress={() => setNoteOpen(v => !v)}
+          style={[a.justify_center, {minHeight: 24}]}>
           <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
             {noteOpen ? l`Hide note` : l`Note`}
           </Text>
@@ -408,25 +406,28 @@ function EntryRow({
         </Button>
       </View>
       {noteOpen ? (
-        <TextInput
+        <SportsInput
           accessibilityLabel={l`Note`}
           placeholder={l`Why here? (optional, ${NOTE_MAX} characters)`}
-          placeholderTextColor={t.atoms.text_contrast_low.color}
           value={entry.note}
           onChangeText={v => onNote(index, v)}
           style={[
             a.text_xs,
-            a.rounded_sm,
-            a.border,
-            a.px_sm,
             a.py_2xs,
             {marginLeft: 20},
-            t.atoms.text,
-            over
-              ? {borderColor: t.palette.negative_500}
-              : t.atoms.border_contrast_low,
+            over && {borderColor: t.palette.negative_500},
           ]}
         />
+      ) : null}
+      {over ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[a.text_xs, {marginLeft: 20, color: t.palette.negative_500}]}>
+          <Trans>
+            This note has {length} characters. Shorten it to {NOTE_MAX} to save
+            your ranking.
+          </Trans>
+        </Text>
       ) : null}
     </View>
   )
@@ -451,13 +452,18 @@ function MyRanking({league}: {league: string}) {
     return {list, entries}
   }, [data, league])
 
-  const [draft, setDraft] = useState<Entry[] | null>(null)
+  const draft = useRankingDraft(did, league)
+  const setDraft = (next: Entry[] | null) => {
+    if (did) setRankingDraft(did, league, next)
+  }
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<string>()
+  useEffect(() => setStatus(undefined), [league])
+  // Saved, and the index has it: from here on what's saved counts
   useEffect(() => {
-    setDraft(null)
-    setStatus(undefined)
-  }, [league])
+    if (did && data && draft && sameEntries(draft, saved.entries))
+      setRankingDraft(did, league, null)
+  }, [did, league, data, draft, saved])
 
   const entries = draft ?? saved.entries
   const dirty = draft !== null && !sameEntries(draft, saved.entries)
@@ -492,7 +498,9 @@ function MyRanking({league}: {league: string}) {
     setSaving(true)
     setStatus(undefined)
     try {
-      await saveRanking(client, did, league, saved, draft)
+      const list = draft.map(e => ({...e, note: e.note.trim()}))
+      await saveRanking(client, did, league, saved, list)
+      if (getRankingDraft(did, league) === draft) setDraft(list)
       setStatus(l`Saved.`)
       // The indexer sees the writes on Jetstream within a second or two.
       setTimeout(() => {
@@ -598,8 +606,11 @@ async function saveRanking(
   const before = new Map(saved.entries.map((e, i) => [e.subject, {e, i}]))
   const ours = listRk === listRkey(league)
 
-  const puts: {rkey: string; value: {[k: string]: string | number}; exists: boolean}[] =
-    []
+  const puts: {
+    rkey: string
+    value: {[k: string]: string | number}
+    exists: boolean
+  }[] = []
   if (!saved.list) {
     puts.push({
       rkey: listRk,
@@ -625,15 +636,19 @@ async function saveRanking(
     }
     const note = e.note.trim()
     if (note) value.note = note
-    puts.push({rkey: itemRkey(league, e.subject), value, exists: !!prev && ours})
+    puts.push({
+      rkey: itemRkey(league, e.subject),
+      value,
+      exists: !!prev && ours,
+    })
   })
   const keep = new Set(draft.map(e => e.subject))
   const dels = saved.entries
     .filter(e => !keep.has(e.subject))
     .map(e => itemRkey(league, e.subject))
   if (!ours && dels.length) {
-    throw new Error(
-      'This ranking was made by another app, so removed teams cannot be deleted here.',
+    throw new ServiceError(
+      translate`This ranking was made by another app, so removed teams cannot be deleted here.`,
     )
   }
 
@@ -675,7 +690,9 @@ async function saveRanking(
     for (const p of puts) {
       await client.call(com.atproto.repo.putRecord, {
         repo: did as `did:${string}:${string}`,
-        collection: (p.rkey === listRk ? LIST : ITEM) as `${string}.${string}.${string}`,
+        collection: (p.rkey === listRk
+          ? LIST
+          : ITEM) as `${string}.${string}.${string}`,
         rkey: p.rkey,
         record: p.value,
         validate: false,
@@ -743,15 +760,16 @@ function FanPollView({league}: {league: string}) {
               ({r.firstPlace})
             </Text>
           ) : null}
-          <Text style={[a.text_xs, a.font_medium, {minWidth: 32}, a.text_right]}>
+          <Text
+            style={[a.text_xs, a.font_medium, {minWidth: 32}, a.text_right]}>
             {r.points}
           </Text>
         </View>
       ))}
       <Text style={[a.text_2xs, t.atoms.text_contrast_low]}>
         <Trans>
-          Points: a ballot of N teams gives N to #1 down to 1. First-place
-          votes in parentheses.
+          Points: a ballot of N teams gives N to #1 down to 1. First-place votes
+          in parentheses.
         </Trans>
       </Text>
     </View>

@@ -196,6 +196,36 @@ export function toggleLeagueCollapsed(league: string) {
   emit()
 }
 
+/** A team in somebody's top 25. */
+export type RankedTeam = {subject: string; name?: string; note: string}
+
+// A top 25 that isn't saved yet, per account and league. It stays until it's saved or discarded.
+const DRAFTS_KEY = 'sportsPanel.rankingDraft'
+const drafts = new Map<string, RankedTeam[] | null>()
+export function getRankingDraft(did: string | undefined, league: string) {
+  if (!did) return null
+  const key = `${DRAFTS_KEY}.${did}.${league}`
+  let draft = drafts.get(key)
+  if (draft === undefined) {
+    draft = read<RankedTeam[] | null>(key, null)
+    drafts.set(key, draft)
+  }
+  return draft
+}
+export function useRankingDraft(did: string | undefined, league: string) {
+  return useSyncExternalStore(subscribe, () => getRankingDraft(did, league))
+}
+export function setRankingDraft(
+  did: string,
+  league: string,
+  draft: RankedTeam[] | null,
+) {
+  const key = `${DRAFTS_KEY}.${did}.${league}`
+  drafts.set(key, draft)
+  write(key, draft)
+  emit()
+}
+
 // Spoiler mode (Cyrus 2026-12-01): which games' scores get covered. Cached here per account, like the teams;
 // spoilers.ts keeps it in the account as a com.professorbutts.sports.spoilers record.
 // 'off' goes with Bluesky's own setting for our label, which is what switches the covers off.
