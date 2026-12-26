@@ -208,15 +208,20 @@ export function useScoreRecordQuery(gameUri: string | undefined) {
   }
 }
 
-const teamConferenceQueryKeyRoot = 'scoreboard-team-conference'
+const teamQueryKeyRoot = 'scoreboard-team'
 
 /** A team record's conference ("SEC"), for college conference logos. Read from the team's own PDS, cached for hours. */
-export function useTeamConferenceQuery(teamRef: string | undefined) {
+type Team = {name?: unknown; conference?: unknown}
+
+function useTeamQuery(
+  teamRef: string | undefined,
+  select: (team: Team | null) => string | null,
+) {
   const uri = teamRef?.startsWith('at://') ? new AtUri(teamRef) : undefined
   const {data: pds} = useRepoPdsQuery(uri?.host)
   return useQuery({
-    queryKey: createQueryKey(teamConferenceQueryKeyRoot, {uri: teamRef}),
-    queryFn: async ({signal}): Promise<string | null> => {
+    queryKey: createQueryKey(teamQueryKeyRoot, {uri: teamRef}),
+    queryFn: async ({signal}): Promise<Team | null> => {
       const params = new URLSearchParams({
         repo: uri!.host,
         collection: uri!.collection,
@@ -227,13 +232,23 @@ export function useTeamConferenceQuery(teamRef: string | undefined) {
         {signal},
       )
       if (!res.ok) return null
-      const body = (await res.json()) as {value?: {conference?: unknown}}
-      return typeof body.value?.conference === 'string'
-        ? body.value.conference
-        : null
+      const body = (await res.json()) as {value?: Team}
+      return body.value ?? null
     },
+    select,
     enabled: !!uri && !!pds,
     staleTime: STALE.HOURS.ONE * 6,
     retry: 1,
   })
+}
+
+const text = (v: unknown) => (typeof v === 'string' && v ? v : null)
+
+export function useTeamConferenceQuery(teamRef: string | undefined) {
+  return useTeamQuery(teamRef, team => text(team?.conference))
+}
+
+/** A team's full name, from its public record. */
+export function useTeamNameQuery(teamRef: string | undefined) {
+  return useTeamQuery(teamRef, team => text(team?.name))
 }

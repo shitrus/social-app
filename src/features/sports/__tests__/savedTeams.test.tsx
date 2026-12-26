@@ -21,6 +21,13 @@ jest.mock('#/lexicons', () => ({
   com: {atproto: {repo: {putRecord: 'put', deleteRecord: 'delete'}}},
 }))
 
+let mockTeamNames: Record<string, string> = {}
+jest.mock('#/components/Post/Embed/Scoreboard/useScoreRecordQuery', () => ({
+  useTeamNameQuery: (uri?: string) => ({
+    data: uri && mockTeamNames[uri.split('/').pop()!],
+  }),
+}))
+
 jest.mock('#/state/queries/post-feed', () => ({
   RQKEY: (feed: string) => ['post-feed', feed, {}],
 }))
@@ -37,7 +44,7 @@ const ITEM = 'com.professorbutts.sports.listitem'
 const SPOILERS = 'com.professorbutts.sports.spoilers'
 const OLD_KEY = 'sportsPanel.favorites'
 
-const team = (league: string, abbr: string, name = abbr): FavoriteTeam => ({
+const team = (league: string, abbr: string, name?: string): FavoriteTeam => ({
   league,
   team: abbr,
   name,
@@ -239,7 +246,10 @@ function openPage(did?: string) {
       },
     }
   }
-  return {covered, openPanel, isFavorite: state.isFavorite}
+  /** What a chip calls a team. */
+  const name = (f: FavoriteTeam) =>
+    renderHook(() => favorites.useTeamName(f)).result.current
+  return {covered, openPanel, isFavorite: state.isFavorite, name}
 }
 
 const wait = (ms: number) =>
@@ -341,6 +351,24 @@ describe('saved teams', () => {
     expect(panel.teams()).toEqual([philly])
     await settle()
     expect(panel.teams()).toEqual([reds, LAKERS, philly])
+  })
+
+  it('takes a name nobody saved from the team itself, and an old abbreviation is no name', async () => {
+    storage[`${OLD_KEY}.${ANN}`] = [team('nfl', 'PHI', 'PHI')]
+    saveTeams(ANN, [EAGLES, LAKERS])
+    const page = openPage(ANN)
+    page.openPanel()
+    await settle()
+    expect(storedTeams()[`${OLD_KEY}.${ANN}`]).toEqual([
+      {league: 'nfl', team: 'PHI'},
+      {league: 'nba', team: 'LAL'},
+    ])
+    mockTeamNames = {'nba-lal': 'Los Angeles Lakers', 'nfl-phi': 'Eagles'}
+    expect(page.name(team('nba', 'LAL'))).toBe('Los Angeles Lakers')
+    expect(page.name(team('nfl', 'PHI', 'PHI'))).toBe('Eagles')
+    expect(page.name(team('nfl', 'PHI', 'Philly'))).toBe('Philly')
+    mockTeamNames = {}
+    expect(page.name(team('nba', 'LAL'))).toBe('LAL')
   })
 
   it('replaces the example with the first team', async () => {

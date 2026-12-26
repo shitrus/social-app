@@ -6,7 +6,13 @@
 
 import {useSyncExternalStore} from 'react'
 
-export type FavoriteTeam = {league: string; team: string; name: string}
+/** The account's list has no names: one that isn't known here is left out. */
+export type FavoriteTeam = {league: string; team: string; name?: string}
+
+/** Its name as saved here. Older lists have the abbreviation in its place. */
+export function savedName({team, name}: FavoriteTeam) {
+  return name?.toUpperCase() === team.toUpperCase() ? undefined : name
+}
 
 /** The list of visitors who aren't signed in. An account's own is under `<key>.<did>`. */
 const FAVORITES_KEY = 'sportsPanel.favorites'
@@ -88,7 +94,7 @@ export function setFavoriteTeams(did: string, uris: string[]) {
   const named = [
     ...(storedFavorites(did) ?? []),
     ...(storedFavorites(undefined) ?? EXAMPLE_FAVORITES),
-  ]
+  ].filter(savedName)
   const list = uris.flatMap(uri => {
     const [, league, abbr] = TEAM_URI.exec(uri) ?? []
     if (!league) return []
@@ -96,7 +102,7 @@ export function setFavoriteTeams(did: string, uris: string[]) {
     const known = named.find(
       f => f.league === league && f.team.toUpperCase() === team,
     )
-    return known ?? {league, team, name: team}
+    return known ?? {league, team}
   })
   storeFavorites(did, list)
 }
