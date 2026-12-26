@@ -1,0 +1,13 @@
+{
+  "name": "The Sports App",
+  "short_name": "Sports App",
+  "description": "Live scores next to your Bluesky feed. An independent app, not made by Bluesky.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#0b1222",
+  "theme_color": "#0b1222",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

@@ -1,20 +1,19 @@
 import {useEffect, useEffectEvent, useState} from 'react'
 import {Pressable, View} from 'react-native'
-import {ImageBackground} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 import * as FocusGuards from '@radix-ui/react-focus-guards'
 import * as FocusScope from '@radix-ui/react-focus-scope'
 
+import {APP_NAME} from '#/lib/brand'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {Logo} from '#/view/icons/Logo'
 import {atoms as a, flatten, useBreakpoints, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {type WelcomeModalControl} from '#/components/hooks/useWelcomeModal.shared'
 import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/Times'
+import {IndependentAppNote} from '#/components/IndependentAppNote'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
-
-const welcomeModalBg = require('../../assets/images/welcome-modal-bg.jpg')
 
 interface WelcomeModalProps {
   control: WelcomeModalControl
@@ -86,16 +85,13 @@ export function WelcomeModal({control}: WelcomeModalProps) {
               maxHeight: 600,
               width: '90%',
               height: '90%',
-              backgroundColor: '#C0DCF0',
+              backgroundColor: '#E0F2FE',
             },
             a.rounded_lg,
             a.overflow_hidden,
             a.zoom_in,
           ])}>
-          <ImageBackground
-            source={welcomeModalBg}
-            style={[a.flex_1, a.justify_center]}
-            contentFit="cover">
+          <View style={[a.flex_1, a.justify_center]}>
             <View style={[a.gap_2xl, a.align_center, a.p_4xl]}>
               <View
                 style={[
@@ -114,18 +110,11 @@ export function WelcomeModal({control}: WelcomeModalProps) {
                       a.user_select_none,
                       {color: '#354358', letterSpacing: -0.5},
                     ]}>
-                    Bluesky
+                    {APP_NAME}
                   </Text>
                 </View>
               </View>
-              <View
-                style={[
-                  a.gap_sm,
-                  a.align_center,
-                  a.pt_5xl,
-                  a.pb_3xl,
-                  a.mt_2xl,
-                ]}>
+              <View style={[a.gap_sm, a.align_center, a.pt_5xl, a.pb_xl]}>
                 <Text
                   style={[
                     gtMobile ? a.text_4xl : a.text_3xl,
@@ -143,12 +132,21 @@ export function WelcomeModal({control}: WelcomeModalProps) {
                       letterSpacing: -0.5,
                     }),
                   ]}>
-                  <Trans>Real people.</Trans>
+                  <Trans>Live scores.</Trans>
                   {'\n'}
-                  <Trans>Real conversations.</Trans>
+                  <Trans>Your teams.</Trans>
                   {'\n'}
-                  <Trans>Social media you control.</Trans>
+                  <Trans>Your Bluesky feed.</Trans>
                 </Text>
+                <IndependentAppNote
+                  style={[
+                    a.text_md,
+                    a.text_center,
+                    a.leading_snug,
+                    a.pt_md,
+                    {color: '#405168', maxWidth: 360},
+                  ]}
+                />
               </View>
               <View style={[a.gap_md, a.align_center]}>
                 <View>
@@ -241,7 +239,7 @@ export function WelcomeModal({control}: WelcomeModalProps) {
                 />
               )}
             </Button>
-          </ImageBackground>
+          </View>
         </View>
       </FocusScope.FocusScope>
     </View>

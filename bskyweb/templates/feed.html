@@ -2,15 +2,15 @@
 
 {% block head_title %}
 {%- if feedView -%}
-  {{ feedView.DisplayName }} by @{{ feedView.Creator.Handle }} | Bluesky Feed
+  {{ feedView.DisplayName }} by @{{ feedView.Creator.Handle }} — The Sports App
 {%- else -%}
-  Bluesky
+  The Sports App
 {%- endif -%}
 {% endblock %}
 
 {% block html_head_extra -%}
 {%- if feedView -%}
-  <meta property="og:site_name" content="Bluesky Social">
+  <meta property="og:site_name" content="The Sports App">
   <meta property="og:type" content="website">
   {%- if requestURI %}
   <meta property="og:url" content="{{ requestURI }}">

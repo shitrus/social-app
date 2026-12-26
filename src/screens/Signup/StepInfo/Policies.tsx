@@ -41,7 +41,7 @@ export const Policies = ({
   if (tos && pp) {
     els = (
       <Trans>
-        By creating an account you agree to the{' '}
+        By creating an account you agree to the hosting provider’s{' '}
         <InlineLinkText
           label={_(msg`Read the Bluesky Terms of Service`)}
           key="tos"
@@ -61,7 +61,7 @@ export const Policies = ({
   } else if (tos) {
     els = (
       <Trans>
-        By creating an account you agree to the{' '}
+        By creating an account you agree to the hosting provider’s{' '}
         <InlineLinkText
           label={_(msg`Read the Bluesky Terms of Service`)}
           key="tos"
@@ -74,7 +74,7 @@ export const Policies = ({
   } else if (pp) {
     els = (
       <Trans>
-        By creating an account you agree to the{' '}
+        By creating an account you agree to the hosting provider’s{' '}
         <InlineLinkText
           label={_(msg`Read the Bluesky Privacy Policy`)}
           key="pp"

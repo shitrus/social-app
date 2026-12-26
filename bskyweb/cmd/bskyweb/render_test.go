@@ -53,8 +53,8 @@ func TestRenderBase_NoindexMeta(t *testing.T) {
 func TestRenderSports_Title(t *testing.T) {
 	html := renderTemplate(t, "sports.html", pongo2.Context{"noindex": true})
 	for _, want := range []string{
-		"<title>Sports — Bluesky</title>",
-		`<meta property="og:title" content="Sports — Bluesky" />`,
+		"<title>Sports — The Sports App</title>",
+		`<meta property="og:title" content="Sports — The Sports App" />`,
 		`<meta name="robots" content="noindex">`,
 	} {
 		if !strings.Contains(html, want) {

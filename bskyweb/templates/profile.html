@@ -2,14 +2,14 @@
 
 {% block head_title %}
 {%- if profileView -%}
-  @{{ profileView.Handle }} on Bluesky
+  @{{ profileView.Handle }} — The Sports App
 {%- else -%}
-  Bluesky
+  The Sports App
 {%- endif -%}
 {% endblock %}
 
 {% block html_head_extra -%}
-  <meta property="og:site_name" content="Bluesky Social">
+  <meta property="og:site_name" content="The Sports App">
   <meta property="og:type" content="profile">
 {%- if requestURI %}
   {% if canonicalURL %}

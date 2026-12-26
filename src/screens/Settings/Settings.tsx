@@ -275,7 +275,7 @@ export function SettingsScreen({}: Props) {
           <SettingsList.PressableItem
             onPress={() => void Linking.openURL(HELP_DESK_URL)}
             label={l`Help`}
-            accessibilityHint={l`Opens helpdesk in browser`}>
+            accessibilityHint={l`Opens the support page`}>
             <SettingsList.ItemIcon icon={CircleQuestionIcon} />
             <SettingsList.ItemText>
               <Trans>Help</Trans>

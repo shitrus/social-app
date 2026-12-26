@@ -235,11 +235,9 @@ export function BottomBarWeb() {
                   paddingRight: 6,
                 },
               ]}>
-              <View style={[a.flex_row, a.align_center, a.gap_md]}>
+              <View style={[a.flex_row, a.align_center, a.gap_sm]}>
                 <Logo allowVariants={false} width={32} />
-                <View style={{paddingTop: 4}}>
-                  <Logotype width={80} fill={t.atoms.text.color} />
-                </View>
+                <Logotype width={96} fill={t.atoms.text.color} />
               </View>
 
               <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>

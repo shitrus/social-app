@@ -22,11 +22,11 @@ export const TermsOfServiceScreen = (_props: Props) => {
 
   return (
     <Layout.Screen>
-      <ViewHeader title={_(msg`Terms of Service`)} />
+      <ViewHeader title={_(msg`Bluesky Terms of Service`)} />
       <ScrollView style={[s.hContentRegion, pal.view]}>
         <View style={[s.p20]}>
           <Text style={pal.text}>
-            <Trans>The Terms of Service have been moved to</Trans>{' '}
+            <Trans>Bluesky’s Terms of Service are at</Trans>{' '}
             <TextLink
               style={pal.link}
               href="https://bsky.social/about/support/tos"

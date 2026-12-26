@@ -22,12 +22,12 @@ export const PrivacyPolicyScreen = (_props: Props) => {
 
   return (
     <Layout.Screen>
-      <ViewHeader title={_(msg`Privacy Policy`)} />
+      <ViewHeader title={_(msg`Bluesky Privacy Policy`)} />
       <ScrollView style={[s.hContentRegion, pal.view]}>
         <View style={[s.p20]}>
           <Text style={pal.text}>
             <Trans>
-              The Privacy Policy has been moved to{' '}
+              Bluesky’s Privacy Policy is at{' '}
               <TextLink
                 style={pal.link}
                 href="https://bsky.social/about/support/privacy-policy"

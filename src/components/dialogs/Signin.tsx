@@ -4,6 +4,7 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {APP_NAME} from '#/lib/brand'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {useCloseAllActiveElements} from '#/state/util'
 import {Logo} from '#/view/icons/Logo'
@@ -44,7 +45,7 @@ function SigninDialogInner({}: {control: Dialog.DialogOuterProps['control']}) {
 
   return (
     <Dialog.ScrollableInner
-      label={_(msg`Sign in to Bluesky or create a new account`)}
+      label={_(msg`Sign in to ${APP_NAME} or create a new account`)}
       style={[a.w_full, gtMobile && web({width: 'auto', maxWidth: 420})]}>
       <View style={[!IS_NATIVE && a.p_2xl]}>
         <View
@@ -56,9 +57,7 @@ function SigninDialogInner({}: {control: Dialog.DialogOuterProps['control']}) {
             a.pb_lg,
           ]}>
           <Logo allowVariants={false} width={36} />
-          <View style={{paddingTop: 6}}>
-            <Logotype width={120} fill={t.atoms.text.color} />
-          </View>
+          <Logotype width={180} fill={t.atoms.text.color} />
         </View>
 
         <Text
@@ -74,7 +73,8 @@ function SigninDialogInner({}: {control: Dialog.DialogOuterProps['control']}) {
             },
           ]}>
           <Trans>
-            Sign in or create your account to join the conversation!
+            Sign in with your Bluesky account, or create one, to join the
+            conversation!
           </Trans>
         </Text>
 

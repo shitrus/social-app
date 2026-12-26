@@ -914,15 +914,15 @@ function ExtraLinks() {
     <View style={[a.flex_col, a.gap_md, a.flex_wrap]}>
       <InlineLinkText
         style={[a.text_md]}
-        label={l`Terms of Service`}
+        label={l`Bluesky Terms of Service`}
         to="https://bsky.social/about/support/tos">
-        <Trans>Terms of Service</Trans>
+        <Trans>Bluesky Terms of Service</Trans>
       </InlineLinkText>
       <InlineLinkText
         style={[a.text_md]}
         to="https://bsky.social/about/support/privacy-policy"
-        label={l`Privacy Policy`}>
-        <Trans>Privacy Policy</Trans>
+        label={l`Bluesky Privacy Policy`}>
+        <Trans>Bluesky Privacy Policy</Trans>
       </InlineLinkText>
       {logoVariant === 'kawaii' && (
         <Text style={t.atoms.text_contrast_medium}>
