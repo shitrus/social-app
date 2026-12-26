@@ -13,12 +13,12 @@
  */
 
 import {useState} from 'react'
-import {Pressable, TextInput, View} from 'react-native'
+import {Pressable, View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {Trans, useLingui} from '@lingui/react/macro'
-import {useQueryClient} from '@tanstack/react-query'
+import {useQuery, useQueryClient} from '@tanstack/react-query'
 
-import {SCORE_BOT_DID} from '#/lib/scorecard'
+import {errorText, SCORE_BOT_DID} from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
@@ -32,7 +32,10 @@ import {
   type PanelGame,
   useGameSocial,
 } from './api'
+import {isOver} from './panelText'
 import {teamUri} from './Rankings'
+import {readRepo} from './spoilerRules'
+import {SportsInput} from './SportsInput'
 
 const CHECKIN = 'com.professorbutts.sports.checkin'
 const RATING = 'com.professorbutts.sports.rating'
@@ -47,41 +50,79 @@ export function gameUri(rkey: string) {
   return `at://${SCORE_BOT_DID}/${GAME}/${rkey}`
 }
 
-/* --- the viewer's own record uris, per account and game, on this device --- */
+/* --- the viewer's own records, per account and game, as saved on this device --- */
+
+type FanRecord = {[k: string]: string | number | boolean}
+/** What this device saved. Entries from before Dec 2026 are only the uri. */
+type Mine = {uri: string; record?: FanRecord}
 
 const MINE_KEY = 'sportsPanel.fanRecords'
-let mineCache: Record<string, string> | undefined
+let mineCache: Record<string, string | Mine> | undefined
 
-function mineAll(): Record<string, string> {
+function mineAll() {
   if (mineCache) return mineCache
   try {
     const raw =
       typeof localStorage !== 'undefined'
         ? localStorage.getItem(MINE_KEY)
         : null
-    mineCache = raw ? JSON.parse(raw) : {}
+    mineCache = raw ? (JSON.parse(raw) as typeof mineCache) : {}
   } catch {
     mineCache = {}
   }
   return mineCache!
 }
-function mineGet(did: string, collection: string, subject: string) {
-  return mineAll()[`${did} ${collection} ${subject}`]
-}
-function mineSet(
-  did: string,
+function mineGet(
+  did: string | undefined,
   collection: string,
   subject: string,
-  uri: string,
-) {
+): Mine | undefined {
+  const mine = mineAll()[`${did} ${collection} ${subject}`]
+  return typeof mine === 'string' ? {uri: mine} : mine
+}
+function mineSet(did: string, collection: string, subject: string, mine: Mine) {
   const all = mineAll()
-  all[`${did} ${collection} ${subject}`] = uri
+  all[`${did} ${collection} ${subject}`] = mine
   try {
     localStorage.setItem(MINE_KEY, JSON.stringify(all))
   } catch {}
 }
 
-type FanRecord = {[k: string]: string | number | boolean}
+const fanRecordKey = (
+  did: string | undefined,
+  collection: string,
+  subject: string,
+) => ['sports-panel', 'fan-record', did, collection, subject]
+
+/**
+ * The viewer's check-in or rating of a game, null when there's none: from this device, else from their own repo.
+ * Saving replaces it, so nothing can be saved before it's here.
+ */
+export function useMyFanRecord(collection: string, subject: string) {
+  const {currentAccount} = useSession()
+  const {agent} = usePdsClient()
+  const did = currentAccount?.did
+  return useQuery({
+    queryKey: fanRecordKey(did, collection, subject),
+    enabled: !!did,
+    initialData: () => mineGet(did, collection, subject)?.record,
+    queryFn: async () => {
+      const read = readRepo(did!, path =>
+        agent.fetchHandler(path, {method: 'GET'}),
+      )
+      const uris = [mineGet(did, collection, subject)?.uri, subject]
+      for (const uri of uris) {
+        if (!uri) continue
+        const {rkey} = new AtUri(uri)
+        const {value} = await read('getRecord', {collection, rkey})
+        if (value) return value as FanRecord
+      }
+      return null
+    },
+    staleTime: Infinity,
+    retry: 1,
+  })
+}
 
 function useSaveFanRecord() {
   const client = usePdsClient()
@@ -108,7 +149,7 @@ function useSaveFanRecord() {
     const uri = res.uri
     // An older save from this device used a TID key: remove it so the fan
     // doesn't keep two. The indexer counts the newest one either way.
-    const previous = mineGet(did, collection, subject)
+    const previous = mineGet(did, collection, subject)?.uri
     if (previous && previous !== uri) {
       try {
         const old = new AtUri(previous)
@@ -121,7 +162,8 @@ function useSaveFanRecord() {
         }
       } catch {}
     }
-    mineSet(did, collection, subject, uri)
+    mineSet(did, collection, subject, {uri, record: body})
+    queryClient.setQueryData(fanRecordKey(did, collection, subject), body)
     // The indexer picks the record up from Jetstream within a second or two.
     setTimeout(() => {
       void queryClient.invalidateQueries({queryKey: gameSocialKey(subject)})
@@ -154,15 +196,16 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{selected, disabled}}
+      aria-pressed={selected}
       accessibilityLabel={label}
       accessibilityHint=""
       disabled={disabled}
       onPress={onPress}
       style={[
+        a.justify_center,
         a.rounded_full,
         a.border,
-        {paddingHorizontal: 8, paddingVertical: 2, opacity: disabled ? 0.4 : 1},
+        {paddingHorizontal: 8, minHeight: 24, opacity: disabled ? 0.4 : 1},
         selected
           ? {
               backgroundColor: t.palette.primary_500,
@@ -268,7 +311,8 @@ function Summary({game, social}: {game: PanelGame; social: GameSocial}) {
   const watching =
     social.watchers?.total ??
     (c?.watching ?? 0) + (social.sidelineWatching || 0)
-  if (watching) parts.push(l`${watching} watching`)
+  if (watching)
+    parts.push(isOver(game) ? l`${watching} watched` : l`${watching} watching`)
   for (const r of c?.rootingFor ?? []) {
     const team = teamLabel(r.team, game, social)
     parts.push(l`${r.count} for ${team}`)
@@ -294,6 +338,43 @@ function Summary({game, social}: {game: PanelGame; social: GameSocial}) {
 
 /* --- check-in --- */
 
+/** In a form's place while what was saved before isn't here. */
+function EarlierRecord({
+  isError,
+  refetch,
+}: {
+  isError: boolean
+  refetch: () => Promise<unknown>
+}) {
+  const {t: l} = useLingui()
+  if (!isError)
+    return (
+      <MutedText>
+        <Trans>Loading…</Trans>
+      </MutedText>
+    )
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+      <MutedText>
+        <Trans>What you saved before couldn't be loaded.</Trans>
+      </MutedText>
+      <Button
+        label={l`Try again`}
+        size="tiny"
+        variant="solid"
+        color="secondary"
+        onPress={() => void refetch()}>
+        <ButtonText>
+          <Trans>Try again</Trans>
+        </ButtonText>
+      </Button>
+    </View>
+  )
+}
+
+const WHERE: Where[] = ['home', 'venue', 'bar', 'online']
+const WATCHED: Watched[] = ['live', 'replay', 'highlights', 'venue']
+
 function CheckinForm({
   game,
   social,
@@ -306,20 +387,35 @@ function CheckinForm({
   const {t: l} = useLingui()
   const save = useSaveFanRecord()
   const {currentAccount} = useSession()
-  const had = currentAccount?.did
-    ? !!mineGet(currentAccount.did, CHECKIN, subject)
-    : false
+  const mine = useMyFanRecord(CHECKIN, subject)
+  const done = !!mine.data
   const [open, setOpen] = useState(false)
   const [side, setSide] = useState<Side>('neutral')
   const [where, setWhere] = useState<Where>('home')
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(had)
   const [error, setError] = useState<string>()
   const awayRef = sideRef(game, social, 'away')
   const homeRef = sideRef(game, social, 'home')
   const away = game.away.abbreviation || game.away.name
   const home = game.home.abbreviation || game.home.name
 
+  const onOpen = () => {
+    const {rootingFor, where: place} = mine.data ?? {}
+    const isFor = (at: 'away' | 'home', ref?: string) =>
+      !!rootingFor &&
+      (rootingFor === ref ||
+        rootingFor === teamUri(game.league, game[at].abbreviation ?? ''))
+    setSide(
+      isFor('away', awayRef)
+        ? 'away'
+        : isFor('home', homeRef)
+          ? 'home'
+          : 'neutral',
+    )
+    setWhere(WHERE.find(x => x === place) ?? 'home')
+    setError(undefined)
+    setOpen(true)
+  }
   const onSave = async () => {
     setBusy(true)
     setError(undefined)
@@ -333,16 +429,16 @@ function CheckinForm({
       }
       if (rootingFor) record.rootingFor = rootingFor
       await save(CHECKIN, subject, record)
-      setDone(true)
       setOpen(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorText(e))
     } finally {
       setBusy(false)
     }
   }
 
   if (!currentAccount) return null
+  if (mine.data === undefined) return <EarlierRecord {...mine} />
   if (!open) {
     return (
       <View style={[a.flex_row, a.align_center, a.gap_sm]}>
@@ -351,7 +447,7 @@ function CheckinForm({
           size="tiny"
           variant="solid"
           color={done ? 'secondary' : 'primary'}
-          onPress={() => setOpen(true)}>
+          onPress={onOpen}>
           <ButtonText>
             {done ? (
               <Trans>Update check-in</Trans>
@@ -397,7 +493,7 @@ function CheckinForm({
       </MutedText>
       <ChipRow>
         <Chip
-          label={l`Home`}
+          label={l({message: 'Home', context: 'watching a game at home'})}
           selected={where === 'home'}
           onPress={() => setWhere('home')}
         />
@@ -448,22 +544,28 @@ function CheckinForm({
 /* --- rating (final games only) --- */
 
 function RatingForm({subject}: {subject: string}) {
-  const t = useTheme()
   const {t: l} = useLingui()
   const save = useSaveFanRecord()
   const {currentAccount} = useSession()
-  const had = currentAccount?.did
-    ? !!mineGet(currentAccount.did, RATING, subject)
-    : false
+  const mine = useMyFanRecord(RATING, subject)
+  const done = !!mine.data
   const [open, setOpen] = useState(false)
   const [stars, setStars] = useState(0)
   const [review, setReview] = useState('')
   const [spoilers, setSpoilers] = useState(false)
   const [watched, setWatched] = useState<Watched>('live')
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(had)
   const [error, setError] = useState<string>()
 
+  const onOpen = () => {
+    const {data} = mine
+    setStars(typeof data?.stars === 'number' ? data.stars : 0)
+    setReview(typeof data?.review === 'string' ? data.review : '')
+    setSpoilers(data?.spoilers === true)
+    setWatched(WATCHED.find(x => x === data?.watched) ?? 'live')
+    setError(undefined)
+    setOpen(true)
+  }
   const onSave = async () => {
     if (!stars) return
     setBusy(true)
@@ -479,16 +581,16 @@ function RatingForm({subject}: {subject: string}) {
       if (text) record.review = text
       if (spoilers) record.spoilers = true
       await save(RATING, subject, record)
-      setDone(true)
       setOpen(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorText(e))
     } finally {
       setBusy(false)
     }
   }
 
   if (!currentAccount) return null
+  if (mine.data === undefined) return <EarlierRecord {...mine} />
   if (!open) {
     return (
       <View style={[a.flex_row, a.align_center, a.gap_sm]}>
@@ -497,7 +599,7 @@ function RatingForm({subject}: {subject: string}) {
           size="tiny"
           variant="solid"
           color={done ? 'secondary' : 'primary'}
-          onPress={() => setOpen(true)}>
+          onPress={onOpen}>
           <ButtonText>
             {done ? (
               <Trans>Update your rating</Trans>
@@ -517,25 +619,15 @@ function RatingForm({subject}: {subject: string}) {
   return (
     <View style={[a.gap_xs]}>
       <StarPicker value={stars} onChange={setStars} />
-      <TextInput
+      <SportsInput
         accessibilityLabel={l`Short review`}
         accessibilityHint={l`Up to 300 characters`}
         placeholder={l`Short review (optional)`}
-        placeholderTextColor={t.atoms.text_contrast_low.color}
         value={review}
         onChangeText={setReview}
         maxLength={REVIEW_MAX}
         multiline
-        style={[
-          a.text_sm,
-          a.rounded_sm,
-          a.border,
-          a.px_sm,
-          a.py_xs,
-          {minHeight: 48},
-          t.atoms.text,
-          t.atoms.border_contrast_low,
-        ]}
+        style={{minHeight: 48}}
       />
       <MutedText>
         {review.length}/{REVIEW_MAX}
@@ -565,11 +657,13 @@ function RatingForm({subject}: {subject: string}) {
           onPress={() => setWatched('venue')}
         />
       </ChipRow>
-      <Chip
-        label={spoilers ? l`☑ Contains spoilers` : l`☐ Contains spoilers`}
-        selected={spoilers}
-        onPress={() => setSpoilers(v => !v)}
-      />
+      <ChipRow>
+        <Chip
+          label={spoilers ? l`☑ Contains spoilers` : l`☐ Contains spoilers`}
+          selected={spoilers}
+          onPress={() => setSpoilers(v => !v)}
+        />
+      </ChipRow>
       {error ? <MutedText>{error}</MutedText> : null}
       <View style={[a.flex_row, a.gap_xs]}>
         <Button
@@ -619,7 +713,8 @@ function Review({r}: {r: FanReview}) {
           accessibilityRole="button"
           accessibilityLabel={l`Show review with spoilers`}
           accessibilityHint=""
-          onPress={() => setShow(true)}>
+          onPress={() => setShow(true)}
+          style={[a.justify_center, {minHeight: 24}]}>
           <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
             <Trans>Contains spoilers. Tap to show.</Trans>
           </Text>
@@ -666,7 +761,7 @@ export function FanBlock({game, live}: {game: PanelGame; live: boolean}) {
           <Trans>Loading…</Trans>
         </MutedText>
       )}
-      {data ? (
+      {data && !isOver(game) ? (
         <CheckinForm game={game} social={data} subject={subject} />
       ) : null}
       {final ? <RatingForm subject={subject} /> : null}

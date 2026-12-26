@@ -147,7 +147,7 @@ function once(key: string, load: () => Promise<void>) {
 
 /** Reaches the account's own PDS (the session agent without the appview proxy). */
 type FetchFromPds = (path: `/${string}`) => Promise<Response>
-const readRepo =
+export const readRepo =
   (did: string, fetchFromPds: FetchFromPds): ReadRepo =>
   async (method, params) => {
     const q = new URLSearchParams({repo: did, ...params})
