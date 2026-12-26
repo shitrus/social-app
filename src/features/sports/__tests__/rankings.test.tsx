@@ -403,3 +403,27 @@ describe('a saved top 25', () => {
     expect(savedTeams()).toEqual(['osu', 'cin'])
   })
 })
+
+describe('the fan poll', () => {
+  beforeEach(() => {
+    fanPoll = [{rank: 1, subject: teamUri('cfb', 'm-oh'), points: 25}]
+  })
+  const poll = async () => {
+    const section = await open()
+    await section.tap('Fan poll')
+    return section
+  }
+
+  it("names teams from their records when signed out, and doesn't ask the bot", async () => {
+    mockIsSignedIn = false
+    const section = await poll()
+    expect(
+      section.getByText(`Record of ${teamUri('cfb', 'm-oh')}`),
+    ).toBeTruthy()
+    expect(mockAskBot).not.toHaveBeenCalled()
+  })
+
+  it('asks the bot when signed in', async () => {
+    expect((await poll()).getByText('Team m-oh')).toBeTruthy()
+  })
+})

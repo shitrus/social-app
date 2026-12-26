@@ -35,6 +35,7 @@ import {
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
+import {useTeamNameQuery} from '#/components/Post/Embed/Scoreboard/useScoreRecordQuery'
 import {Text} from '#/components/Typography'
 import {IS_WEB_TOUCH_DEVICE} from '#/env'
 import {com} from '#/lexicons'
@@ -187,13 +188,13 @@ function useFanPoll(league: string) {
   })
 }
 
-/* Name and logo for a team uri, from the score bot's /panel/team (cached long). */
+/* Name and logo for a team uri, from the score bot's /panel/team (cached long). It refuses visitors. */
 function useTeamInfo(subject: string) {
   const auth = useScorecardAuth()
   const ref = parseTeamUri(subject)
   return useQuery({
     queryKey: ['sports-panel', 'teaminfo', subject],
-    enabled: !!ref,
+    enabled: !!ref && !!auth,
     queryFn: async ({signal}) => {
       const d = await scorecardCall<PanelTeam>(
         `/panel/team?${new URLSearchParams({league: ref!.league, team: ref!.abbr})}`,
@@ -218,13 +219,21 @@ function Muted({children}: {children: React.ReactNode}) {
 }
 
 function TeamName({subject, fallback}: {subject: string; fallback?: string}) {
+  const auth = useScorecardAuth()
   const {data} = useTeamInfo(subject)
   const ref = parseTeamUri(subject)
+  const {data: recordName} = useTeamNameQuery(
+    ref && !auth ? teamUri(ref.league, ref.abbr) : undefined,
+  )
   return (
     <>
       <TeamLogo uri={data?.logoUrl} size={LOGO} />
       <Text numberOfLines={1} style={[a.flex_1, a.text_sm]}>
-        {data?.name || fallback || ref?.abbr.toUpperCase() || subject}
+        {data?.name ||
+          recordName ||
+          fallback ||
+          ref?.abbr.toUpperCase() ||
+          subject}
       </Text>
     </>
   )
