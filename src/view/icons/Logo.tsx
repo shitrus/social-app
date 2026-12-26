@@ -1,75 +1,64 @@
 import {forwardRef} from 'react'
 import {type TextProps} from 'react-native'
 import Svg, {
-  Defs,
-  LinearGradient,
+  Circle,
   Path,
   type PathProps,
-  Stop,
+  Rect,
   type SvgProps,
 } from 'react-native-svg'
-import {Image} from 'expo-image'
 
-import {useLogoVariant} from '#/view/icons/useLogoVariant'
-import {flatten, useTheme} from '#/alf'
-
-const ratio = 57 / 64
+import {flatten} from '#/alf'
 
 type Props = {
+  /** Kept for callers: this app has one mark. */
   allowVariants?: boolean
+  /** Kept for callers: the mark has its own colors. */
   fill?: PathProps['fill']
   style?: TextProps['style']
 } & Omit<SvgProps, 'style'>
 
-export const Logo = forwardRef(function LogoImpl(props: Props, ref) {
-  const t = useTheme()
-  const {allowVariants = true, fill, ...rest} = props
-  const gradient = fill === 'sky'
-  const styles = flatten(props.style)
-  const _fill = gradient
-    ? 'url(#sky)'
-    : fill || styles?.color || t.palette.primary_500
+/** This app's mark, the live score tile. */
+export const Logo = forwardRef(function LogoImpl(
+  {allowVariants: _, fill: __, style, ...rest}: Props,
+  ref,
+) {
   // @ts-expect-error it's fiiiiine
   const size = parseInt(rest.width || 32, 10)
-
-  const logoVariant = useLogoVariant(allowVariants)
-
-  if (logoVariant === 'kawaii') {
-    return (
-      <Image
-        source={
-          size > 100
-            ? require('../../../assets/kawaii.png')
-            : require('../../../assets/kawaii_smol.png')
-        }
-        accessibilityLabel="Bluesky"
-        accessibilityHint=""
-        accessibilityIgnoresInvertColors
-        style={[{height: size, aspectRatio: 1.4}]}
-      />
-    )
-  }
 
   return (
     <Svg
       fill="none"
       // @ts-expect-error it's fiiiiine
       ref={ref}
-      viewBox="0 0 64 57"
+      viewBox="0 0 512 512"
       {...rest}
-      style={[{width: size, height: size * ratio}, styles]}>
-      {gradient && (
-        <Defs>
-          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#0A7AFF" stopOpacity="1" />
-            <Stop offset="1" stopColor="#59B9FF" stopOpacity="1" />
-          </LinearGradient>
-        </Defs>
-      )}
-
+      style={[{width: size, height: size}, flatten(style)]}>
+      <Rect width={512} height={512} rx={112} fill="#0b1222" />
+      <Rect
+        x={72}
+        y={150}
+        width={368}
+        height={232}
+        rx={32}
+        fill="#111a2e"
+        stroke="#ef4444"
+        strokeWidth={7}
+      />
+      <Path d="M100 284h312" stroke="#1e293b" strokeWidth={4} />
+      <Rect x={100} y={178} width={96} height={16} rx={8} fill="#fbbf24" />
+      <Circle cx={404} cy={186} r={12} fill="#ef4444" />
+      <Circle cx={138} cy={244} r={26} fill="#fbbf24" />
+      <Rect x={186} y={229} width={104} height={30} rx={15} fill="#e2e8f0" />
       <Path
-        fill={_fill}
-        d="M13.873 3.805C21.21 9.332 29.103 20.537 32 26.55v15.882c0-.338-.13.044-.41.867-1.512 4.456-7.418 21.847-20.923 7.944-7.111-7.32-3.819-14.64 9.125-16.85-7.405 1.264-15.73-.825-18.014-9.015C1.12 23.022 0 8.51 0 6.55 0-3.268 8.579-.182 13.873 3.805ZM50.127 3.805C42.79 9.332 34.897 20.537 32 26.55v15.882c0-.338.13.044.41.867 1.512 4.456 7.418 21.847 20.923 7.944 7.111-7.32 3.819-14.64-9.125-16.85 7.405 1.264 15.73-.825 18.014-9.015C62.88 23.022 64 8.51 64 6.55c0-9.818-8.578-6.732-13.873-2.745Z"
+        fill="#ffffff"
+        d="M335 258.6L356.8 258.6L356.8 268L320.8 268L320.8 258.6L338.8 242.6Q341.3 240.4 342.4 238.3Q343.6 236.3 343.6 234Q343.6 230.5 341.3 228.4Q338.9 226.3 335 226.3Q332 226.3 328.5 227.5Q324.9 228.8 320.9 231.3L320.9 220.5Q325.2 219 329.4 218.3Q333.6 217.5 337.7 217.5Q346.6 217.5 351.5 221.4Q356.4 225.4 356.4 232.4Q356.4 236.4 354.4 239.9Q352.3 243.4 345.6 249.3ZM387.7 229L373.7 249.7L387.7 249.7ZM385.6 218.4L399.8 218.4L399.8 249.7L406.9 249.7L406.9 259L399.8 259L399.8 268L387.7 268L387.7 259L365.7 259L365.7 248Z"
+      />
+      <Circle cx={138} cy={324} r={26} fill="#38bdf8" />
+      <Rect x={186} y={309} width={104} height={30} rx={15} fill="#64748b" />
+      <Path
+        fill="#64748b"
+        d="M323.3 339.2L334.6 339.2L334.6 307.1L323 309.5L323 300.8L334.6 298.4L346.7 298.4L346.7 339.2L358 339.2L358 348L323.3 348ZM367.2 298.4L404.6 298.4L404.6 305.6L385.3 348L372.8 348L391.1 307.8L367.2 307.8Z"
       />
     </Svg>
   )
