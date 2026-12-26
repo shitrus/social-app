@@ -6,7 +6,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
 
 /** How wide the name is for each unit of font size. */
-const EMS = 7.8
+const EMS = 8.2
 
 /** The app's name as large as fits in `width`. */
 export function Logotype({
@@ -31,6 +31,7 @@ export function Logotype({
           width,
           fontSize,
           lineHeight: fontSize * 1.25,
+          letterSpacing: 0, // small text is set wider, and the name was cut
           color: typeof fill === 'string' ? fill : t.atoms.text.color,
         },
         style,
