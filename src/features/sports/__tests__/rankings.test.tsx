@@ -5,7 +5,7 @@ import {I18nProvider} from '@lingui/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {act, fireEvent, render} from '@testing-library/react-native'
 
-import {RankingsSection} from '../Rankings'
+import {itemRkey, parseTeamUri, RankingsSection, teamUri} from '../Rankings'
 import {getRankingDraft} from '../state'
 
 // The look isn't under test
@@ -181,4 +181,21 @@ it('lets go of a draft that is discarded, and says why a long note keeps it from
   ).toBeTruthy()
   await section.tap('Discard')
   expect(isRanked(section)).toBe(false)
+})
+
+describe('teams with a hyphen in their key', () => {
+  it('reads the league and the team', () => {
+    expect(parseTeamUri(teamUri('cfb', 'M-OH'))).toEqual({
+      league: 'cfb',
+      abbr: 'm-oh',
+    })
+    expect(parseTeamUri(teamUri('cfb', 'CIN'))).toEqual({
+      league: 'cfb',
+      abbr: 'cin',
+    })
+  })
+  it('keeps the record keys of rankings that were already saved', () => {
+    expect(itemRkey('cfb', teamUri('cfb', 'M-OH'))).toBe('ranking-cfb-x')
+    expect(itemRkey('cfb', teamUri('cfb', 'CIN'))).toBe('ranking-cfb-cin')
+  })
 })

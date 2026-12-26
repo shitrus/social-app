@@ -74,12 +74,15 @@ export function parseTeamUri(
   uri: string,
 ): {league: string; abbr: string} | null {
   const m =
-    /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9]+)$/i.exec(uri)
+    /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9-]+)$/i.exec(uri)
   return m ? {league: m[1], abbr: m[2]} : null
 }
 const listRkey = (league: string) => `ranking-${league}`
-const itemRkey = (league: string, subject: string) =>
-  `ranking-${league}-${parseTeamUri(subject)?.abbr ?? 'x'}`
+/* Teams with a hyphen (cfb-m-oh) were saved as `x`. An existing record is found by its key, so that stays. */
+export const itemRkey = (league: string, subject: string) => {
+  const abbr = parseTeamUri(subject)?.abbr
+  return `ranking-${league}-${!abbr || abbr.includes('-') ? 'x' : abbr}`
+}
 
 /* --- data --- */
 
