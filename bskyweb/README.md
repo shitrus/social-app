@@ -95,15 +95,17 @@ without `ref=web_qr` do not emit it.
 
 ## Feature-gate fallback
 
-By default, `bskyweb` fetches the public GrowthBook configuration on startup and
+This fork sends no usage statistics and has its feature flags in the web bundle
+(`src/analytics/features/fixedGates.ts`), so this is off unless
+`FEATURE_GATE_BOOTSTRAP=true` is set. With it, `bskyweb` fetches the public GrowthBook configuration on startup and
 every minute, with a five-second request timeout and a 1 MiB response limit.
 The last valid payload is embedded as inert JSON in each app document. Requests
 never wait for GrowthBook; an empty cache or an upstream outage cannot prevent
 the page from loading. A snapshot that has not been successfully refreshed for
 four hours is omitted. The worker's failures are logged by `bskyweb`.
 
-`GROWTHBOOK_API_HOST` (default `https://events.bsky.app/gb`) and
-`GROWTHBOOK_CLIENT_KEY` (default `sdk-7gkUkGy9wguUjyFe`) must match the web bundle's
+`GROWTHBOOK_API_HOST` (no default) and
+`GROWTHBOOK_CLIENT_KEY` (no default) must match the web bundle's
 `EXPO_PUBLIC_GROWTHBOOK_API_HOST` and `EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY` settings.
 The corresponding `EXPO_PUBLIC_*` variables are also accepted by the server.
 Set `FEATURE_GATE_BOOTSTRAP=false` to disable the server fetch and HTML payload.

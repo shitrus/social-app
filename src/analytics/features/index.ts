@@ -6,6 +6,7 @@ import {msg} from '@lingui/core/macro'
 import {Logger} from '#/logger'
 import {readFeatureBootstrap} from '#/analytics/features/bootstrap'
 import {createGrowthBook, refreshGrowthBook} from '#/analytics/features/client'
+import {FIXED_GATES} from '#/analytics/features/fixedGates'
 import {Features} from '#/analytics/features/types'
 import {getNavigationMetadata, type Metadata} from '#/analytics/metadata'
 import * as env from '#/env'
@@ -43,7 +44,8 @@ const sdkOptions = {
   clientKey: env.GROWTHBOOK_CLIENT_KEY,
   enableDevMode: env.IS_INTERNAL,
 }
-const bootstrap = readFeatureBootstrap(sdkOptions)
+const isRemote = !!env.GROWTHBOOK_API_HOST
+const bootstrap = isRemote ? readFeatureBootstrap(sdkOptions) : FIXED_GATES
 
 /**
  * Shared SDK instance. Assumes a single active account context, with attributes
@@ -57,21 +59,24 @@ export const features = createGrowthBook(sdkOptions, bootstrap)
  * is available synchronously while this revalidates it. Without one, a slow
  * initialization may cause a flash of uncustomized content.
  */
-export const init = bootstrap
-  ? refreshGrowthBook(features, {timeout: TIMEOUT_INIT})
-  : features.init({timeout: TIMEOUT_INIT}).then(res => {
-      if (!res.success) {
-        logger.warn('GrowthBook initialization failed or timed out', {
-          source: res.source,
-          safeMessage: res.error?.toString(),
-        })
-      }
-    })
+export const init = !isRemote
+  ? Promise.resolve()
+  : bootstrap
+    ? refreshGrowthBook(features, {timeout: TIMEOUT_INIT})
+    : features.init({timeout: TIMEOUT_INIT}).then(res => {
+        if (!res.success) {
+          logger.warn('GrowthBook initialization failed or timed out', {
+            source: res.source,
+            safeMessage: res.error?.toString(),
+          })
+        }
+      })
 
 /**
  * Refresh feature gates from GrowthBook.
  */
 export async function refresh({strategy}: {strategy: FeatureFetchStrategy}) {
+  if (!isRemote) return
   const options = {
     timeout:
       strategy === 'prefer-low-latency'

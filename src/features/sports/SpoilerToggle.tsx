@@ -1,66 +1,18 @@
 import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
-import {useLabelerSubscriptionMutation} from '#/state/queries/labeler'
-import {
-  usePreferencesQuery,
-  useSetContentLabelMutation,
-} from '#/state/queries/preferences'
-import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as SegmentedControl from '#/components/forms/SegmentedControl'
+import {ArrowRotateCounterClockwise_Stroke2_Corner0_Rounded as RetryIcon} from '#/components/icons/ArrowRotate'
 import {
   Eye_Stroke2_Corner0_Rounded as EyeIcon,
   EyeSlash_Stroke2_Corner0_Rounded as EyeSlashIcon,
 } from '#/components/icons/Eye'
 import * as Menu from '#/components/Menu'
 import {Text} from '#/components/Typography'
-import {SPOILER_LABELER_DID} from './spoilerLabels'
-import {useSaveSpoilerSettings} from './spoilers'
-import {type SpoilerMode, useSpoilerSettings} from './state'
-
-const LABEL = 'score-spoiler'
-
-/**
- * Spoiler mode: off / my teams / all games (Cyrus 2026-12-01). The mode lives in the account's
- * com.professorbutts.sports.spoilers record; this app covers posts per game from it. Bluesky's own setting
- * for the labeler's "any league" label follows along (off = show, else warn), so other apps roughly agree.
- */
-/** Spoiler mode state and the one way to change it, shared by the Sports panel switch and the column's menu. */
-export function useSpoilerMode() {
-  const {hasSession} = useSession()
-  const {data: preferences} = usePreferencesQuery()
-  const subscribe = useLabelerSubscriptionMutation()
-  const setLabel = useSetContentLabelMutation()
-  const settings = useSpoilerSettings()
-  const save = useSaveSpoilerSettings()
-  const labeler = preferences?.moderationPrefs.labelers.find(
-    x => x.did === SPOILER_LABELER_DID,
-  )
-  const active = !!labeler && (labeler.labels[LABEL] ?? 'warn') !== 'ignore'
-  const mode: SpoilerMode = active ? settings.mode : 'off'
-  const busy = subscribe.isPending || setLabel.isPending
-  const setMode = async (next: SpoilerMode) => {
-    if (busy) return
-    try {
-      if (next !== 'off' && !labeler) {
-        await subscribe.mutateAsync({did: SPOILER_LABELER_DID, subscribe: true})
-      }
-      if ((next === 'off') !== !active) {
-        await setLabel.mutateAsync({
-          label: LABEL,
-          visibility: next === 'off' ? 'ignore' : 'warn',
-          labelerDid: SPOILER_LABELER_DID,
-        })
-      }
-      if (next !== 'off') await save({...settings, mode: next})
-    } catch {
-      // the controls fall back to the saved setting
-    }
-  }
-  return {available: hasSession && !!preferences, mode, busy, setMode}
-}
+import {useSpoilerMode} from './spoilers'
+import {type SpoilerMode} from './state'
 
 /**
  * Spoiler mode: off / my teams / all games (Cyrus 2026-12-01). The mode lives in the account's
@@ -126,18 +78,22 @@ export function SpoilerToggle() {
 export function SpoilerRow() {
   const t = useTheme()
   const {t: l} = useLingui()
-  const {available, mode} = useSpoilerMode()
+  const {available, mode, ready, failed} = useSpoilerMode()
   if (!available) return null
   return (
     <View style={[a.flex_row, a.align_center, a.gap_sm]}>
       <View style={[a.flex_1, a.gap_2xs]}>
         <Text style={[a.text_sm, a.font_semi_bold]}>{l`Spoiler mode`}</Text>
         <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-          {mode === 'off'
-            ? l`Scores show normally.`
-            : mode === 'myTeams'
-              ? l`Your teams' scores are covered until you tap.`
-              : l`All scores are covered until you tap.`}
+          {failed
+            ? l`Your setting couldn't be loaded.`
+            : !ready
+              ? l`Loading…`
+              : mode === 'off'
+                ? l`Scores show normally.`
+                : mode === 'myTeams'
+                  ? l`Scores of your teams' games are covered here and in posts until you tap.`
+                  : l`Scores of all games are covered here and in posts until you tap.`}
         </Text>
       </View>
       <SpoilerModeMenu withLabel />
@@ -148,8 +104,22 @@ export function SpoilerRow() {
 /** The same choice as a small eye button with a menu, for the Sports column header (withLabel: shows the mode). */
 export function SpoilerModeMenu({withLabel = false}: {withLabel?: boolean}) {
   const {t: l} = useLingui()
-  const {available, mode, setMode} = useSpoilerMode()
+  const {available, mode, ready, failed, retry, setMode} = useSpoilerMode()
   if (!available) return null
+  if (failed) {
+    return (
+      <Button
+        label={l`Your spoiler setting couldn't be loaded. Try again`}
+        size={withLabel ? 'tiny' : 'small'}
+        variant={withLabel ? 'outline' : 'ghost'}
+        color="secondary"
+        shape={withLabel ? 'rectangular' : 'round'}
+        onPress={retry}>
+        <ButtonIcon icon={RetryIcon} />
+        {withLabel ? <ButtonText>{l`Try again`}</ButtonText> : null}
+      </Button>
+    )
+  }
   const names: Record<SpoilerMode, string> = {
     off: l`Off`,
     myTeams: l`My teams`,
@@ -158,18 +128,19 @@ export function SpoilerModeMenu({withLabel = false}: {withLabel?: boolean}) {
   return (
     <Menu.Root>
       <Menu.Trigger
-        label={l`Spoiler mode: ${names[mode]}`}
+        label={ready ? l`Spoiler mode: ${names[mode]}` : l`Spoiler mode`}
         hint={l`Choose which games' scores are covered`}>
         {({props}) => (
           <Button
             {...props}
             label={props.accessibilityLabel}
+            disabled={!ready}
             size={withLabel ? 'tiny' : 'small'}
             variant={withLabel ? 'outline' : 'ghost'}
             color={mode === 'off' ? 'secondary' : 'primary'}
             shape={withLabel ? 'rectangular' : 'round'}>
             <ButtonIcon icon={mode === 'off' ? EyeIcon : EyeSlashIcon} />
-            {withLabel ? <ButtonText>{names[mode]}</ButtonText> : null}
+            {withLabel && ready ? <ButtonText>{names[mode]}</ButtonText> : null}
           </Button>
         )}
       </Menu.Trigger>

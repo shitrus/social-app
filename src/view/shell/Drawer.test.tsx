@@ -9,6 +9,7 @@ import {type State} from '#/lib/routes/types'
 import {DrawerContent} from './Drawer'
 
 const mockDispatch = jest.fn()
+const mockNavigate = jest.fn()
 const mockSetDrawerOpen = jest.fn()
 const mockMetric = jest.fn()
 let mockHasSession = true
@@ -19,6 +20,7 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof ReactNavigation>('@react-navigation/native'),
   useNavigation: () => ({
     dispatch: mockDispatch,
+    navigate: mockNavigate,
     getState: () => mockNavigationState,
   }),
   useNavigationState: (selector: (state: State) => unknown) =>
@@ -190,5 +192,24 @@ describe('Atmosphere drawer navigation', () => {
     const screen = renderDrawer()
 
     expect(screen.queryByRole('tab', {name: 'Atmosphere, Beta'})).toBeNull()
+  })
+})
+
+describe('Sports in the drawer', () => {
+  it('is there signed out too, and opens the Sports screen', () => {
+    mockHasSession = false
+    const screen = renderDrawer()
+
+    fireEvent.press(screen.getByRole('tab', {name: 'Sports'}))
+
+    expect(mockNavigate).toHaveBeenCalledWith('Sports')
+  })
+
+  it('is marked while its screen is open', () => {
+    mockNavigationState = buildStateObject('HomeTab', 'Sports', {})
+    const screen = renderDrawer()
+
+    expect(screen.getByText('Sports')).toHaveStyle({fontWeight: '700'})
+    expect(screen.getByText('Feeds')).not.toHaveStyle({fontWeight: '700'})
   })
 })

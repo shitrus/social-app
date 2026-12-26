@@ -8,8 +8,10 @@ import {timeout} from '#/lib/async/timeout'
 import {
   type FavoriteTeam,
   getFavoriteTeams,
+  getSpoilerSettings,
   savingFavoriteTeams,
   setFavoriteTeams,
+  setSavedSpoilers,
   setSpoilerSettings,
   type SpoilerMode,
   type SpoilerSettings,
@@ -28,6 +30,12 @@ export const teamKey = (league: string, team: string) =>
 export function favoriteKeys(favorites: FavoriteTeam[]) {
   return new Set(favorites.map(f => teamKey(f.league, f.team)))
 }
+
+/**
+ * The mode where Bluesky's own setting for our label is on. The app switches that off along with the mode, so with
+ * no mode it was chosen on the labeler's page, and that is for any league.
+ */
+export const activeMode = (mode: SpoilerMode) => (mode === 'off' ? 'all' : mode)
 
 /** Whether a game's score posts are covered. */
 export function isGameCovered(
@@ -62,8 +70,9 @@ function parse(value: unknown): SpoilerSettings | null {
 }
 
 type RepoAnswer = {
+  cid?: string
   value?: unknown
-  records?: {value: Record<string, unknown>}[]
+  records?: {uri: string; value: Record<string, unknown>}[]
   cursor?: string
 }
 /** Asks the account's own server. For a record that isn't there the answer is empty. */
@@ -72,10 +81,17 @@ type ReadRepo = (
   params: Record<string, string>,
 ) => Promise<RepoAnswer>
 
-async function loadSettings(read: ReadRepo) {
-  const {value} = await read('getRecord', {collection: SPOILERS, rkey: 'self'})
-  const s = parse(value)
-  if (s) setSpoilerSettings(s)
+async function loadSettings(did: string, read: ReadRepo) {
+  const {value, cid} = await read('getRecord', {
+    collection: SPOILERS,
+    rkey: 'self',
+  })
+  const settings = parse(value)
+  if (settings) setSpoilerSettings(did, settings)
+  setSavedSpoilers(did, {
+    settings: settings ?? getSpoilerSettings(did),
+    cid: cid ?? null,
+  })
 }
 
 /** Whether an account has a #favorites list, once that's known. */
@@ -131,7 +147,7 @@ function once(key: string, load: () => Promise<void>) {
 
 /** Reaches the account's own PDS (the session agent without the appview proxy). */
 type FetchFromPds = (path: `/${string}`) => Promise<Response>
-const readRepo =
+export const readRepo =
   (did: string, fetchFromPds: FetchFromPds): ReadRepo =>
   async (method, params) => {
     const q = new URLSearchParams({repo: did, ...params})
@@ -146,14 +162,25 @@ export function loadFavoriteTeams(did: string, fetchFromPds: FetchFromPds) {
   return once(`teams ${did}`, () => loadTeams(did, readRepo(did, fetchFromPds)))
 }
 
-/** Loads the account's settings and teams once per account. A missing record keeps the device's. */
-export async function loadSpoilerSettings(
+/** Loads the account's settings once per account. A missing record keeps the device's. */
+export function loadSpoilerSettings(did: string, fetchFromPds: FetchFromPds) {
+  return once(`settings ${did}`, () =>
+    loadSettings(did, readRepo(did, fetchFromPds)),
+  )
+}
+/** Lets the settings be loaded again. */
+export function forgetSpoilerSettings(did: string) {
+  loads.delete(`settings ${did}`)
+}
+
+/** Loads the settings and the teams, as far as that goes. */
+export async function loadSpoilerRules(
   did: string | undefined,
   fetchFromPds: FetchFromPds,
 ) {
   if (!did) return
   await Promise.allSettled([
-    once(`settings ${did}`, () => loadSettings(readRepo(did, fetchFromPds))),
+    loadSpoilerSettings(did, fetchFromPds),
     loadFavoriteTeams(did, fetchFromPds),
   ])
 }

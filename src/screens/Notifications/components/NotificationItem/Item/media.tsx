@@ -12,6 +12,7 @@ import {atoms as a, tokens, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
 import {PlayButtonIcon} from '#/components/video/PlayButtonIcon'
 import {IS_WEB} from '#/env'
+import {getSpoilerCover} from '#/features/sports/spoilerCover'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {useItemContext} from './Root'
@@ -41,9 +42,9 @@ const BLUR_RADIUS = IS_WEB ? 10 : 100
  */
 export function usePostMediaBlurred(post: app.bsky.feed.defs.PostView) {
   const moderationOpts = useModerationOpts()
-  return moderationOpts
-    ? moderatePost(post, moderationOpts).ui('contentMedia').blur
-    : false
+  if (!moderationOpts) return false
+  const moderation = moderatePost(post, moderationOpts)
+  return moderation.ui('contentMedia').blur || !!getSpoilerCover(moderation)
 }
 
 /**

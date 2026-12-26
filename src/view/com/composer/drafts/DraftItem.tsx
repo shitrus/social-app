@@ -5,6 +5,7 @@ import {msg, plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
 import * as device from '#/lib/deviceName'
+import {parseScorecardUrl} from '#/lib/scorecard'
 import {logger} from '#/view/com/composer/drafts/state/logger'
 import {TimeElapsed} from '#/view/com/util/TimeElapsed'
 import {atoms as a, select, useTheme} from '#/alf'
@@ -12,6 +13,7 @@ import {Button} from '#/components/Button'
 import {CirclePlus_Stroke2_Corner0_Rounded as CirclePlusIcon} from '#/components/icons/CirclePlus'
 import {type Props as SVGIconProps} from '#/components/icons/common'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsIcon} from '#/components/icons/DotGrid'
+import {Live_Stroke2_Corner0_Rounded as ScoreIcon} from '#/components/icons/Live'
 import {Pencil_Stroke2_Corner0_Rounded as PencilIcon} from '#/components/icons/Pencil'
 import {CloseQuote_Stroke2_Corner0_Rounded as CloseQuoteIcon} from '#/components/icons/Quote'
 import {Warning_Stroke2_Corner0_Rounded as WarningIcon} from '#/components/icons/Warning'
@@ -45,10 +47,14 @@ export function DraftItem({
     !draft.meta.isOriginatingDevice && draft.meta.hasMissingMedia
   const mediaIsMissing =
     draft.meta.isOriginatingDevice && draft.meta.hasMissingMedia
+  const hasScorecard = draft.draft.posts.some(p =>
+    p.embedExternals?.some(ext => parseScorecardUrl(ext.uri)),
+  )
   const hasMetadata =
     isOpen ||
     draft.meta.replyCount > 0 ||
     mediaExistsOnOtherDevice ||
+    hasScorecard ||
     draft.meta.hasQuotes
 
   const isUnknownDevice = useMemo(() => {
@@ -147,6 +153,9 @@ export function DraftItem({
                     icon={WarningIcon}
                     text={_(msg`Missing media`)}
                   />
+                )}
+                {hasScorecard && (
+                  <DraftMetadataTag icon={ScoreIcon} text={_(msg`Scorecard`)} />
                 )}
                 {draft.meta.hasQuotes && (
                   <DraftMetadataTag

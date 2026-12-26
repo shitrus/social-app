@@ -9,6 +9,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {errorText} from '#/lib/scorecard'
 import {type FeedDescriptor} from '#/state/queries/post-feed'
 import {useSession} from '#/state/session'
 import {PostFeed} from '#/view/com/posts/PostFeed'
@@ -20,9 +21,13 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
 import {Trophy_Filled_Corner0_Rounded as TrophyIcon} from '#/components/icons/Trophy'
+import {NewPostsPill} from '#/components/NewPostsPill'
+import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
-import {useFavoriteActions, useFavoritesSync} from '../favorites'
+import {usePanelLive} from '../api'
+import {useFavoriteActions, useFavoritesSync, useTeamName} from '../favorites'
+import {SignInForTeams} from '../SignInForTeams'
 import {SpoilerModeMenu} from '../SpoilerToggle'
 import {AddTeam} from '../SportsPanel'
 import {type FavoriteTeam, useFavoriteTeams} from '../state'
@@ -40,6 +45,7 @@ import {
   type SportsFeedKey,
   useSportsColumnFeed,
 } from './state'
+import {useNewPosts} from './useNewPosts'
 
 const POLL_INTERVAL = 60e3
 
@@ -152,14 +158,20 @@ function SportsFeedColumnInner() {
       {feedKey === 'myteams' && hasSession ? (
         <MyTeamsBar adding={adding} setAdding={setAdding} />
       ) : null}
-      <View style={[a.flex_1, {minHeight: 0}]}>
+      <View style={[a.flex_1, a.overflow_hidden, {minHeight: 0}]}>
         <ErrorBoundary renderError={() => <ColumnError />}>
-          <SportsFeed
-            key={feedKey}
-            feedKey={feedKey}
-            scrollElRef={scrollElRef}
-            onAddTeam={hasSession ? openAddTeam : undefined}
-          />
+          {feedKey === 'myteams' && !hasSession ? (
+            <View style={[a.p_xl]}>
+              <SignInForTeams />
+            </View>
+          ) : (
+            <SportsFeed
+              key={feedKey}
+              feedKey={feedKey}
+              scrollElRef={scrollElRef}
+              onAddTeam={hasSession ? openAddTeam : undefined}
+            />
+          )}
         </ErrorBoundary>
       </View>
     </View>
@@ -220,7 +232,11 @@ function MyTeamsBar({
           <TeamChip
             key={`${f.league}:${f.team}`}
             fav={f}
-            onRemove={() => void actions.remove(f).catch(() => {})}
+            onRemove={() =>
+              void actions
+                .remove(f)
+                .catch(e => Toast.show(errorText(e), {type: 'error'}))
+            }
           />
         ))}
         <Button
@@ -234,7 +250,7 @@ function MyTeamsBar({
           <ButtonText>{adding ? l`Done` : l`Add team`}</ButtonText>
         </Button>
       </View>
-      {adding ? <AddTeam favorites={favorites} /> : null}
+      {adding ? <AddTeam favorites={favorites} focus /> : null}
     </View>
   )
 }
@@ -242,6 +258,8 @@ function MyTeamsBar({
 function TeamChip({fav, onRemove}: {fav: FavoriteTeam; onRemove: () => void}) {
   const t = useTheme()
   const {t: l} = useLingui()
+  const name = useTeamName(fav)
+  const league = fav.league.toUpperCase()
   return (
     <View
       style={[
@@ -253,13 +271,13 @@ function TeamChip({fav, onRemove}: {fav: FavoriteTeam; onRemove: () => void}) {
         t.atoms.border_contrast_medium,
       ]}>
       <Text style={[a.text_xs, a.font_semi_bold]} numberOfLines={1}>
-        {fav.name}
+        {name}
       </Text>
       <Text style={[a.text_xs, a.pl_xs, t.atoms.text_contrast_medium]}>
-        {fav.league.toUpperCase()}
+        {league}
       </Text>
       <Button
-        label={l`Remove ${fav.name} from my teams`}
+        label={l`Remove ${name} (${league}) from my teams`}
         size="tiny"
         variant="ghost"
         color="secondary"
@@ -283,6 +301,7 @@ function SportsFeed({
   const {hasSession} = useSession()
   const feedFeedback = useFeedFeedback(undefined, hasSession, 'feed')
   const feed: FeedDescriptor = `feedgen|${SPORTS_FEEDS[feedKey]}`
+  const {hasNew, loadNew, feedProps} = useNewPosts(feed, scrollElRef)
 
   const renderEmptyState = useCallback(
     () => <EmptyState feedKey={feedKey} onAddTeam={onAddTeam} />,
@@ -300,9 +319,15 @@ function SportsFeed({
             enabled
             feed={feed}
             pollInterval={POLL_INTERVAL}
+            {...feedProps}
             scrollElRef={scrollElRef}
             renderEmptyState={renderEmptyState}
             headerOffset={0}
+          />
+          <NewPostsPill
+            visible={hasNew}
+            onPress={loadNew}
+            style={[a.absolute, a.z_10, {top: 12, left: 0, right: 0}]}
           />
         </InSportsColumnContext.Provider>
       </FeedFeedbackProvider>
@@ -325,13 +350,7 @@ function EmptyState({
     <View style={[a.p_xl, a.gap_md, a.align_center]}>
       {feedKey === 'live' ? (
         <>
-          <Text style={[a.text_md, a.font_bold, a.text_center]}>
-            <Trans>No games live right now</Trans>
-          </Text>
-          <Text
-            style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
-            <Trans>Posts about games in progress show up here.</Trans>
-          </Text>
+          <NoLivePosts />
           <Button
             label={l`Show My teams`}
             size="small"
@@ -381,6 +400,25 @@ function EmptyState({
         </>
       )}
     </View>
+  )
+}
+
+function NoLivePosts() {
+  const t = useTheme()
+  const {data} = usePanelLive()
+  return (
+    <>
+      <Text style={[a.text_md, a.font_bold, a.text_center]}>
+        {data && !data.live.length ? (
+          <Trans>No games live right now</Trans>
+        ) : (
+          <Trans>No posts about live games yet</Trans>
+        )}
+      </Text>
+      <Text style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
+        <Trans>Posts about games in progress show up here.</Trans>
+      </Text>
+    </>
   )
 }
 

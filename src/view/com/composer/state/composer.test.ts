@@ -208,6 +208,103 @@ describe('composerReducer', () => {
       expect(state.thread.posts[0].poll?.theme).toBe('green')
     })
   })
+
+  describe('scorecard', () => {
+    const scorecard = {scoreboard: {}, external: {}} as ScorecardAttachment
+    const uri = 'https://scores.professorbutts.com/g/did%3Aplc%3Abot/nba-1'
+
+    /** Runs actions on the first post, starting from an empty composer. */
+    function run(...actions: PostAction[]) {
+      return actions.reduce(
+        (state, postAction) =>
+          composerReducer(state, {
+            type: 'update_post',
+            postId: state.thread.posts[0].id,
+            postAction,
+          }),
+        createState(),
+      )
+    }
+
+    it('drops the labels of the link card it replaces', () => {
+      const [post] = run(
+        {type: 'embed_add_uri', uri: 'https://example.com'},
+        {type: 'update_labels', labels: ['porn']},
+        {type: 'embed_add_scorecard', scorecard},
+      ).thread.posts
+
+      expect(post.embed.scorecard).toBe(scorecard)
+      expect(post.embed.link).toBeUndefined()
+      expect(post.labels).toEqual([])
+    })
+
+    it('takes its own labels along when it is removed', () => {
+      const [post] = run(
+        {type: 'embed_add_scorecard', scorecard},
+        {type: 'update_labels', labels: ['graphic-media']},
+        {type: 'embed_remove_scorecard'},
+      ).thread.posts
+
+      expect(post.embed.scorecard).toBeUndefined()
+      expect(post.labels).toEqual([])
+    })
+
+    it('keeps the labels of a card link that becomes the scorecard', () => {
+      const [post] = run(
+        {type: 'embed_add_uri', uri},
+        {type: 'update_labels', labels: ['porn']},
+        {type: 'embed_add_scorecard', scorecard, fromLink: uri},
+      ).thread.posts
+
+      expect(post.embed.scorecard).toBe(scorecard)
+      expect(post.labels).toEqual(['porn'])
+    })
+
+    it('does not come for a link that is gone', () => {
+      const [post] = run(
+        {type: 'embed_add_uri', uri},
+        {type: 'embed_remove_link'},
+        {type: 'embed_add_scorecard', scorecard, fromLink: uri},
+      ).thread.posts
+
+      expect(post.embed.scorecard).toBeUndefined()
+    })
+
+    it('leaves a draft unchanged when its card link gets its answer', () => {
+      const draft = composerReducer(createState(), {
+        type: 'restore_from_draft',
+        draftId: 'draft',
+        posts: run({type: 'embed_add_uri', uri}).thread.posts,
+        threadgateAllow: undefined,
+        postgateEmbeddingRules: undefined,
+        loadedMedia: new Map(),
+        originalLocalRefs: new Set(),
+      })
+      const update = (postAction: PostAction) =>
+        composerReducer(draft, {
+          type: 'update_post',
+          postId: draft.thread.posts[0].id,
+          postAction,
+        })
+
+      const found = update({
+        type: 'embed_add_scorecard',
+        scorecard,
+        fromLink: uri,
+      })
+      expect(found.thread.posts[0].embed.scorecard).toBe(scorecard)
+      expect(found.isDirty).toBe(false)
+
+      const failed = update({type: 'embed_keep_plain_link'})
+      expect(failed.thread.posts[0].embed.link).toMatchObject({
+        uri,
+        plain: true,
+      })
+      expect(failed.isDirty).toBe(false)
+
+      expect(update({type: 'embed_remove_link'}).isDirty).toBe(true)
+    })
+  })
 })
 
 describe('createComposerState', () => {

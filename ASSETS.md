@@ -1,5 +1,14 @@
 # Asset licensing
 
+> **In this fork (The Sports App).** The document below is Bluesky's, where "us" and "our" are Bluesky Social PBC. The web app no longer ships these files of theirs. They were replaced with our own pictures under the same names:
+>
+> - Section 1: all of `assets/illustrations/`
+> - Section 3: `assets/favicon.png`, `assets/logo.png`, `assets/icons/brands/Mark.svg`, the favicons, touch icon, tab icon and social cards in `bskyweb/static/`, and the drawings in `src/view/icons/`
+> - Section 4: `assets/kawaii.png` and `assets/kawaii_smol.png`, now a plain playing field used as sample pictures
+> - Section 7: the four pictures in `assets/images/` with Bluesky's butterfly that the web app shows. In `initial_verification_announcement_1.png` only the butterfly was replaced
+>
+> Still to be replaced: the glyphs in `assets/icons/ui/` (Section 2), Bluesky's badges in `assets/icons/brands/`, and the rest of `assets/images/`. The app icons, splash screens and other files for the iOS and Android apps are Bluesky's too. This fork doesn't build those apps.
+
 The [MIT license](./LICENSE) in this repository covers our source code. It does not cover every file in the tree.
 
 Some of the images, icons, fonts, and brand assets here are licensed to Bluesky Social PBC by third parties, or are our trademarks, or are third-party trademarks. We cannot pass those rights on to you. This document identifies them and names who holds them.

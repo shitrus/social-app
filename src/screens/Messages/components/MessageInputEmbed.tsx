@@ -32,6 +32,7 @@ import {ContentHider} from '#/components/moderation/ContentHider'
 import {PostAlerts} from '#/components/moderation/PostAlerts'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
+import {contentViewWithSpoilerCover} from '#/features/sports/spoilerCover'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -251,10 +252,10 @@ function MessageInputPostEmbed({
               <XIcon size="xs" style={t.atoms.text_contrast_high} />
             </Button>
           </View>
-          <ContentHider modui={moderation.ui('contentView')}>
+          <ContentHider modui={contentViewWithSpoilerCover(moderation)}>
             <PostAlerts
               post={post}
-              modui={moderation.ui('contentView')}
+              modui={contentViewWithSpoilerCover(moderation)}
               style={a.py_xs}
             />
             {rt.text && (

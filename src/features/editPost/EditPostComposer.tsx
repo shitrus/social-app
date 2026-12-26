@@ -40,6 +40,7 @@ import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Che
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {MediaInsetBorder} from '#/components/MediaInsetBorder'
 import {Embed} from '#/components/Post/Embed'
+import {getScoreboardAttachment} from '#/components/Post/Embed/Scoreboard'
 import * as Prompt from '#/components/Prompt'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
@@ -388,7 +389,11 @@ function Inner({
                 <View
                   style={[hasImages ? a.pt_lg : a.pt_md]}
                   pointerEvents="none">
-                  <Embed embed={readOnlyEmbed} />
+                  <Embed
+                    embed={readOnlyEmbed}
+                    // A scoreboard is drawn from its post
+                    post={getScoreboardAttachment(record) ? post : undefined}
+                  />
                 </View>
               )}
             </View>

@@ -106,7 +106,10 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
       opts.onStateChange,
     )
     let labels: $Typed<com.atproto.label.defs.SelfLabels> | undefined
-    if (draft.labels.length) {
+    // The composer shows labels only with one of these, so without them any
+    // that are left over would go out unseen
+    const {media, link, scorecard} = draft.embed
+    if (draft.labels.length && (media || link || scorecard)) {
       labels = {
         $type: 'com.atproto.label.defs#selfLabels',
         values: draft.labels.map(val => ({val})),

@@ -2,11 +2,11 @@
 
 {% block head_title %}
 {%- if postView -%}
-  @{{ postView.Author.Handle }} on Bluesky
+  @{{ postView.Author.Handle }} — The Sports App
 {%- elif requiresAuth and profileHandle -%}
-  @{{ profileHandle }} on Bluesky
+  @{{ profileHandle }} — The Sports App
 {%- else -%}
-  Bluesky
+  The Sports App
 {%- endif -%}
 {% endblock %}
 

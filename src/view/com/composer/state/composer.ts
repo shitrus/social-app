@@ -78,6 +78,8 @@ type Link = {
    * slots it flows into.
    */
   uri: UriString
+  /** A card link whose scoreboard couldn't be had: an ordinary link card. */
+  plain?: boolean
 }
 
 // This structure doesn't exactly correspond to the data model.
@@ -131,8 +133,14 @@ export type PostAction =
   | {type: 'embed_add_gif'; gif: Gif}
   | {type: 'embed_update_gif'; alt: string}
   | {type: 'embed_remove_gif'}
-  | {type: 'embed_add_scorecard'; scorecard: ScorecardAttachment}
+  | {
+      type: 'embed_add_scorecard'
+      scorecard: ScorecardAttachment
+      /** The post's own card link, when that is what became the scorecard. */
+      fromLink?: UriString
+    }
   | {type: 'embed_remove_scorecard'}
+  | {type: 'embed_keep_plain_link'}
   | {type: 'poll_add'}
   | {type: 'poll_remove'}
   | {type: 'poll_add_option'}
@@ -268,7 +276,7 @@ export function composerReducer(
       }
       return {
         ...state,
-        isDirty: true,
+        isDirty: state.isDirty || !isCardLinkAnswer(action.postAction),
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -414,8 +422,14 @@ function postReducer(state: PostDraft, action: PostAction): PostDraft {
       // Only on a post with no media, quote or poll (the toolbar button is
       // disabled otherwise). It replaces a link card.
       if (state.embed.media || state.embed.quote || state.poll) return state
+      // The link may be gone by the time its scorecard arrives
+      if (action.fromLink && action.fromLink !== state.embed.link?.uri) {
+        return state
+      }
       return {
         ...state,
+        // Labels go with the card they were set for, as with a link card
+        labels: action.fromLink ? state.labels : [],
         embed: {
           ...state.embed,
           link: undefined,
@@ -426,9 +440,20 @@ function postReducer(state: PostDraft, action: PostAction): PostDraft {
     case 'embed_remove_scorecard': {
       return {
         ...state,
+        labels: [],
         embed: {
           ...state.embed,
           scorecard: undefined,
+        },
+      }
+    }
+    case 'embed_keep_plain_link': {
+      if (!state.embed.link) return state
+      return {
+        ...state,
+        embed: {
+          ...state.embed,
+          link: {...state.embed.link, plain: true},
         },
       }
     }
@@ -736,6 +761,17 @@ function postReducer(state: PostDraft, action: PostAction): PostDraft {
       }
     }
   }
+}
+
+/**
+ * Whether this is what came of a card link (see ScorecardLink), and not
+ * something the person did.
+ */
+function isCardLinkAnswer(action: PostAction) {
+  return (
+    action.type === 'embed_keep_plain_link' ||
+    (action.type === 'embed_add_scorecard' && !!action.fromLink)
+  )
 }
 
 /**

@@ -1,8 +1,17 @@
-# Bluesky Social App
+# The Sports App
 
-Welcome friends! This is the codebase for the Bluesky Social app.
+The Sports App is an independent web app that works with Bluesky accounts and adds live scores, schedules, rankings and predictions. It is a fork of [Bluesky's social-app](https://github.com/bluesky-social/social-app) and is not made, endorsed or supported by Bluesky.
 
-Get the app itself:
+- **The app:** [bsky.professorbutts.com](https://bsky.professorbutts.com)
+- **Questions and feedback:** [@professorbutts.com](https://bsky.professorbutts.com/profile/professorbutts.com). Please don't take them to Bluesky.
+
+The code comes from Bluesky Social PBC and its contributors, under the [MIT license](./LICENSE). Bluesky's name, logo and other marks belong to Bluesky Social PBC and aren't used here as our own. What this fork replaced, and what it still has that isn't covered by the MIT license, is at the top of [ASSETS.md](./ASSETS.md). The rest of this file is Bluesky's README, where "we" is Bluesky.
+
+## Bluesky Social App
+
+This is the codebase for the Bluesky Social app.
+
+Get Bluesky's own app:
 
 - **Web: [bsky.app](https://bsky.app)**
 - **iOS: [App Store](https://apps.apple.com/us/app/bluesky-social/id6444370199)**

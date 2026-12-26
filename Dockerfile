@@ -119,7 +119,7 @@ COPY --from=go-build /bskyweb /usr/bin/bskyweb
 CMD ["/usr/bin/bskyweb"]
 
 LABEL org.opencontainers.image.source=https://github.com/bluesky-social/social-app
-LABEL org.opencontainers.image.description="bsky.app Web App"
+LABEL org.opencontainers.image.description="The Sports App, a fork of the Bluesky web app"
 LABEL org.opencontainers.image.licenses=MIT
 
 # NOOP

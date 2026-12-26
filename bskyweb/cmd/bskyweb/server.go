@@ -219,7 +219,7 @@ func serve(cctx *cli.Context) error {
 			return id, nil
 		},
 		DenyHandler: func(c echo.Context, identifier string, err error) error {
-			return c.String(http.StatusTooManyRequests, "Your request has been rate limited. Please try again later. Contact security@bsky.app if you believe this was a mistake.\n")
+			return c.String(http.StatusTooManyRequests, "Your request has been rate limited. Please try again later.\n")
 		},
 	}))
 
@@ -324,6 +324,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/topics", server.WebGeneric)
 	e.GET("/search", server.WebGenericNoindex)
 	e.GET("/feeds", server.WebGenericNoindex)
+	e.GET("/sports", server.WebSports)
 	e.GET("/atmosphere", server.WebGenericNoindex)
 	e.GET("/atmosphere/activity", server.WebGenericNoindex)
 	e.GET("/notifications", server.WebGenericNoindex)
@@ -679,6 +680,13 @@ func (srv *Server) WebGenericNoindex(c echo.Context) error {
 // reachable from a hydrated intent page is also reachable via its canonical URL.
 func (srv *Server) WebGenericNoindexNofollow(c echo.Context) error {
 	return srv.webGeneric(c, renderOptions{noindex: true, nofollow: true})
+}
+
+// Sports fork: the Sports screen, with a title of its own.
+func (srv *Server) WebSports(c echo.Context) error {
+	data := srv.NewTemplateContext()
+	data["noindex"] = true
+	return c.Render(http.StatusOK, "sports.html", data)
 }
 
 func (srv *Server) WebHome(c echo.Context) error {

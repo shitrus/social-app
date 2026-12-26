@@ -4,20 +4,21 @@
  *
  * A ranking is one com.professorbutts.sports.list (purpose #ranking) plus one
  * com.professorbutts.sports.listitem per team, all in the viewer's own repo,
- * written with validate: false until the lexicons are published. Record keys are
- * fixed per league and team (ranking-<league>, ranking-<league>-<abbr>), so a
- * re-save can update and delete items without knowing their uris. Teams are
+ * written with validate: false until the lexicons are published. They are read
+ * from that repo too, right before a save as well: the index can be behind, and
+ * what isn't known to be saved can't be told from what was removed. New records
+ * get ranking-<league> and ranking-<league>-<abbr> as keys. Teams are
  * at://<score bot>/com.professorbutts.sports.team/<league>-<abbr>.
  */
 
 import {useEffect, useMemo, useRef, useState} from 'react'
-import {Pressable, TextInput, View} from 'react-native'
-import {Image} from 'expo-image'
+import {Pressable, View} from 'react-native'
 import {type $Typed} from '@atproto/lex'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {countGraphemes} from 'unicode-segmenter/grapheme'
 
+import {accumulate} from '#/lib/async/accumulate'
 import {
   errorText,
   SCORE_BOT_DID,
@@ -33,9 +34,22 @@ import {
 } from '#/components/icons/Chevron'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/TimesLarge'
+import {getPlaceholder} from '#/components/Post/Embed/Scoreboard/gameState'
+import {useTeamNameQuery} from '#/components/Post/Embed/Scoreboard/useScoreRecordQuery'
 import {Text} from '#/components/Typography'
+import {IS_WEB_TOUCH_DEVICE} from '#/env'
 import {com} from '#/lexicons'
 import {type PanelTeam, sportsIndexCall, useScorecardAuth} from './api'
+import {mergeRanking} from './rankingMerge'
+import {readRepo} from './spoilerRules'
+import {SportsInput} from './SportsInput'
+import {
+  getRankingDraft,
+  type RankedTeam as Entry,
+  setRankingDraft,
+  useRankingDraft,
+} from './state'
+import {TeamLogo} from './TeamLogo'
 
 const LIST = 'com.professorbutts.sports.list'
 const ITEM = 'com.professorbutts.sports.listitem'
@@ -59,49 +73,105 @@ export const RANK_LEAGUES: {key: string; label: string}[] = [
 export function teamUri(league: string, abbr: string) {
   return `at://${SCORE_BOT_DID}/${TEAM}/${league}-${abbr.toLowerCase()}`
 }
-export function parseTeamUri(uri: string): {league: string; abbr: string} | null {
-  const m = /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9]+)$/i.exec(
-    uri,
-  )
+export function parseTeamUri(
+  uri: string,
+): {league: string; abbr: string} | null {
+  const m =
+    /\/com\.professorbutts\.sports\.team\/([a-z0-9]+)-([a-z0-9-]+)$/i.exec(uri)
   return m ? {league: m[1], abbr: m[2]} : null
 }
 const listRkey = (league: string) => `ranking-${league}`
-const itemRkey = (league: string, subject: string) =>
-  `ranking-${league}-${parseTeamUri(subject)?.abbr ?? 'x'}`
+/** The key for a new record. One that is there already keeps its own: teams with a hyphen used to get `x`. */
+const itemRkey = (league: string, subject: string) => {
+  const team = subject.split('/').pop()!.toLowerCase()
+  const abbr = team.slice(team.indexOf('-') + 1)
+  return `ranking-${league}-${abbr.replace(/[^a-z0-9]+/g, '-')}`
+}
 
 /* --- data --- */
 
-type IndexedList = {
-  uri: string
-  did: string
-  name: string | null
-  purpose: string | null
-  league: string | null
-  created_at: string | null
-  items: {subject: string; position: number | null; note: string | null}[]
-}
+type SavedRecord = {rkey: string; uri: string; value: Record<string, unknown>}
+type SavedLists = {lists: SavedRecord[]; items: SavedRecord[]}
 type FanPoll = {
   league: string
   ballots: number
   ranking: {rank: number; subject: string; points: number; firstPlace: number}[]
 }
 
-export const listsKey = (did?: string) => ['sports-panel', 'lists', did]
+const listsKey = (did?: string) => ['sports-panel', 'lists', did]
 const pollKey = (league: string) => ['sports-panel', 'fanpoll', league]
 
-export function useMyLists(did?: string) {
+/** All lists and their teams, as the account's own server has them. */
+function useMyLists(did?: string) {
+  const {agent} = usePdsClient()
   return useQuery({
     queryKey: listsKey(did),
     enabled: !!did,
-    queryFn: ({signal}) =>
-      sportsIndexCall<{lists: IndexedList[]}>(
-        'com.professorbutts.sports.getLists',
-        {actor: did!},
-        signal,
-      ),
+    queryFn: async ({signal}): Promise<SavedLists> => {
+      const read = readRepo(did!, path =>
+        agent.fetchHandler(path, {method: 'GET', signal}),
+      )
+      const readAll = (collection: string) =>
+        accumulate(async after => {
+          const {records = [], cursor} = await read('listRecords', {
+            collection,
+            limit: '100',
+            ...(after ? {cursor: after} : {}),
+          })
+          return {
+            items: records.map(({uri, value}) => ({
+              rkey: uri.split('/').pop()!,
+              uri,
+              value,
+            })),
+            // The last page has a cursor too
+            cursor: records.length < 100 ? undefined : cursor,
+          }
+        })
+      const [lists, items] = await Promise.all([readAll(LIST), readAll(ITEM)])
+      return {lists, items}
+    },
     staleTime: 60e3,
     retry: 1,
   })
+}
+
+type Ranking = {
+  uri: string
+  hasList: boolean
+  /** The records of its teams, best first. */
+  items: SavedRecord[]
+  entries: Entry[]
+}
+
+/** The account's ranking for a league: the newest list, the poll counts only that one. */
+function getRanking(
+  {lists, items}: SavedLists,
+  did: string,
+  league: string,
+): Ranking {
+  const list = lists
+    .filter(x => x.value.purpose === RANKING && x.value.league === league)
+    .sort((x, y) =>
+      String(x.value.createdAt).localeCompare(String(y.value.createdAt)),
+    )
+    .pop()
+  const uri = list?.uri ?? `at://${did}/${LIST}/${listRkey(league)}`
+  const ranked = items
+    .filter(
+      x => x.value.list === uri && Number.isInteger(x.value.position ?? null),
+    )
+    .sort((x, y) => Number(x.value.position) - Number(y.value.position))
+  const entries = new Map<string, Entry>()
+  for (const {value} of ranked) {
+    const subject = String(value.subject)
+    if (!entries.has(subject))
+      entries.set(subject, {
+        subject,
+        note: typeof value.note === 'string' ? value.note : '',
+      })
+  }
+  return {uri, hasList: !!list, items: ranked, entries: [...entries.values()]}
 }
 
 function useFanPoll(league: string) {
@@ -118,13 +188,13 @@ function useFanPoll(league: string) {
   })
 }
 
-/* Name and logo for a team uri, from the score bot's /panel/team (cached long). */
+/* Name and logo for a team uri, from the score bot's /panel/team (cached long). It refuses visitors. */
 function useTeamInfo(subject: string) {
   const auth = useScorecardAuth()
   const ref = parseTeamUri(subject)
   return useQuery({
     queryKey: ['sports-panel', 'teaminfo', subject],
-    enabled: !!ref,
+    enabled: !!ref && !!auth,
     queryFn: async ({signal}) => {
       const d = await scorecardCall<PanelTeam>(
         `/panel/team?${new URLSearchParams({league: ref!.league, team: ref!.abbr})}`,
@@ -148,26 +218,22 @@ function Muted({children}: {children: React.ReactNode}) {
   )
 }
 
-function Logo({uri}: {uri?: string}) {
-  if (!uri) return <View style={{width: LOGO, height: LOGO}} />
-  return (
-    <Image
-      source={{uri}}
-      style={{width: LOGO, height: LOGO}}
-      contentFit="contain"
-      accessibilityIgnoresInvertColors
-    />
-  )
-}
-
 function TeamName({subject, fallback}: {subject: string; fallback?: string}) {
+  const auth = useScorecardAuth()
   const {data} = useTeamInfo(subject)
   const ref = parseTeamUri(subject)
+  const {data: recordName} = useTeamNameQuery(
+    ref && !auth ? teamUri(ref.league, ref.abbr) : undefined,
+  )
   return (
     <>
-      <Logo uri={data?.logoUrl} />
+      <TeamLogo uri={data?.logoUrl} size={LOGO} />
       <Text numberOfLines={1} style={[a.flex_1, a.text_sm]}>
-        {data?.name || fallback || ref?.abbr.toUpperCase() || subject}
+        {data?.name ||
+          recordName ||
+          fallback ||
+          ref?.abbr.toUpperCase() ||
+          subject}
       </Text>
     </>
   )
@@ -186,12 +252,13 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{selected}}
+      aria-pressed={selected}
       onPress={onPress}
       style={[
+        a.justify_center,
         a.rounded_full,
         a.border,
-        {paddingHorizontal: 8, paddingVertical: 2},
+        {paddingHorizontal: 8, minHeight: 24},
         selected
           ? {
               backgroundColor: t.palette.primary_500,
@@ -213,8 +280,6 @@ function Chip({
 
 /* --- my top 25 --- */
 
-type Entry = {subject: string; name?: string; note: string}
-
 function sameEntries(x: Entry[], y: Entry[]) {
   return (
     x.length === y.length &&
@@ -233,7 +298,6 @@ function TeamSearch({
   full: boolean
   onAdd: (e: Entry) => void
 }) {
-  const t = useTheme()
   const {t: l} = useLingui()
   const auth = useScorecardAuth()
   const [query, setQuery] = useState('')
@@ -264,7 +328,7 @@ function TeamSearch({
       for (const g of games) {
         if (g.kind !== 'game' || g.league !== league) continue
         for (const s of [g.away, g.home]) {
-          if (!s?.abbreviation || !s.name) continue
+          if (!s?.abbreviation || !s.name || getPlaceholder(s)) continue
           const subject = teamUri(league, s.abbreviation)
           if (seen.has(subject)) continue
           const e = {subject, name: s.name, note: ''}
@@ -280,33 +344,31 @@ function TeamSearch({
 
   return (
     <View style={[a.gap_xs]}>
-      <TextInput
+      <SportsInput
         accessibilityLabel={l`Add a team to your ranking`}
         placeholder={
-          full ? l`Your top 25 is full` : l`Add a team, then press Enter`
+          full
+            ? l`Your top 25 is full`
+            : IS_WEB_TOUCH_DEVICE
+              ? l`Add a team`
+              : l`Add a team, then press Enter`
         }
+        enterKeyHint="search"
         editable={!full}
-        placeholderTextColor={t.atoms.text_contrast_low.color}
         value={query}
         onChangeText={v => {
           setQuery(v)
           if (!v) setResults(null)
         }}
         onSubmitEditing={onSubmit}
-        style={[
-          a.text_sm,
-          a.rounded_sm,
-          a.border,
-          a.px_sm,
-          a.py_xs,
-          t.atoms.text,
-          t.atoms.border_contrast_low,
-        ]}
       />
       {error ? <Muted>{error}</Muted> : null}
       {results?.length === 0 && (
         <Muted>
-          <Trans>No teams in this league found. Search finds teams with a game this week.</Trans>
+          <Trans>
+            No teams in this league found. Search finds teams with a game this
+            week.
+          </Trans>
         </Muted>
       )}
       {results?.map(e => (
@@ -354,7 +416,8 @@ function EntryRow({
   const t = useTheme()
   const {t: l} = useLingui()
   const [noteOpen, setNoteOpen] = useState(!!entry.note)
-  const over = countGraphemes(entry.note) > NOTE_MAX
+  const length = countGraphemes(entry.note)
+  const over = length > NOTE_MAX
   return (
     <View style={[a.gap_2xs]}>
       <View style={[a.flex_row, a.align_center, a.gap_xs]}>
@@ -371,7 +434,9 @@ function EntryRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={l`Add a note`}
-          onPress={() => setNoteOpen(v => !v)}>
+          aria-expanded={noteOpen}
+          onPress={() => setNoteOpen(v => !v)}
+          style={[a.justify_center, {minHeight: 24}]}>
           <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
             {noteOpen ? l`Hide note` : l`Note`}
           </Text>
@@ -407,25 +472,28 @@ function EntryRow({
         </Button>
       </View>
       {noteOpen ? (
-        <TextInput
+        <SportsInput
           accessibilityLabel={l`Note`}
           placeholder={l`Why here? (optional, ${NOTE_MAX} characters)`}
-          placeholderTextColor={t.atoms.text_contrast_low.color}
           value={entry.note}
           onChangeText={v => onNote(index, v)}
           style={[
             a.text_xs,
-            a.rounded_sm,
-            a.border,
-            a.px_sm,
             a.py_2xs,
             {marginLeft: 20},
-            t.atoms.text,
-            over
-              ? {borderColor: t.palette.negative_500}
-              : t.atoms.border_contrast_low,
+            over && {borderColor: t.palette.negative_500},
           ]}
         />
+      ) : null}
+      {over ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[a.text_xs, {marginLeft: 20, color: t.palette.negative_500}]}>
+          <Trans>
+            This note has {length} characters. Shorten it to {NOTE_MAX} to save
+            your ranking.
+          </Trans>
+        </Text>
       ) : null}
     </View>
   )
@@ -437,35 +505,43 @@ function MyRanking({league}: {league: string}) {
   const {currentAccount} = useSession()
   const did = currentAccount?.did
   const queryClient = useQueryClient()
-  const {data, isLoading, isError} = useMyLists(did)
+  const {data, isError, refetch} = useMyLists(did)
+  const saved = useMemo(
+    () => (did && data ? getRanking(data, did, league) : undefined),
+    [data, did, league],
+  )
 
-  const saved = useMemo(() => {
-    const lists = (data?.lists || []).filter(
-      x => x.purpose === RANKING && x.league === league,
-    )
-    const list = lists[lists.length - 1] // newest; the poll counts only that one
-    const entries: Entry[] = (list?.items || [])
-      .filter(i => i.position !== null)
-      .map(i => ({subject: i.subject, note: i.note || ''}))
-    return {list, entries}
-  }, [data, league])
-
-  const [draft, setDraft] = useState<Entry[] | null>(null)
+  const draft = useRankingDraft(did, league)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<string>()
-  useEffect(() => {
-    setDraft(null)
-    setStatus(undefined)
-  }, [league])
+  useEffect(() => setStatus(undefined), [league])
 
-  const entries = draft ?? saved.entries
-  const dirty = draft !== null && !sameEntries(draft, saved.entries)
+  // The saved list isn't the one the draft was made from. During a save it's about to be.
+  const isOutdated =
+    !!draft && !!saved && !saving && !sameEntries(draft.base, saved.entries)
+  const entries = useMemo(() => {
+    if (!draft || !saved) return saved?.entries ?? []
+    return isOutdated
+      ? mergeRanking(draft.base, draft.entries, saved.entries)
+      : draft.entries
+  }, [draft, saved, isOutdated])
+  const dirty = !!draft && !!saved && !sameEntries(entries, saved.entries)
+  // All of it is saved: from here on what's saved counts
+  useEffect(() => {
+    if (did && draft && saved && !dirty && !saving)
+      setRankingDraft(did, league, null)
+  }, [did, league, draft, saved, dirty, saving])
+
   const taken = useMemo(() => new Set(entries.map(e => e.subject)), [entries])
   const tooLong = entries.some(e => countGraphemes(e.note) > NOTE_MAX)
 
   const edit = (fn: (list: Entry[]) => Entry[]) => {
+    if (!did || !saved) return
     setStatus(undefined)
-    setDraft(fn([...entries]))
+    setRankingDraft(did, league, {
+      entries: fn([...entries]),
+      base: draft && !isOutdated ? draft.base : saved.entries,
+    })
   }
   const onMove = (from: number, to: number) =>
     edit(list => {
@@ -487,18 +563,32 @@ function MyRanking({league}: {league: string}) {
     edit(list => (list.length >= MAX ? list : [...list, e]))
 
   const onSave = async () => {
-    if (!did || !draft) return
+    if (!did || !saved || !dirty) return
+    const mine = {entries, base: saved.entries}
+    setRankingDraft(did, league, mine)
     setSaving(true)
     setStatus(undefined)
     try {
-      await saveRanking(client, did, league, saved, draft)
+      const {data: now} = await refetch({throwOnError: true})
+      const current = getRanking(now!, did, league)
+      // Changed on another device: this shows both together, to be saved with another tap
+      if (!sameEntries(current.entries, saved.entries)) return
+      const list = entries.map(e => ({...e, note: e.note.trim()}))
+      const keys = new Set(now!.items.map(x => x.rkey))
+      await saveRanking(client, did, league, current, list, keys)
+      const next = getRankingDraft(did, league)
+      if (next)
+        setRankingDraft(did, league, {
+          entries: next === mine ? list : next.entries,
+          base: list,
+        })
       setStatus(l`Saved.`)
+      await refetch()
       // The indexer sees the writes on Jetstream within a second or two.
-      setTimeout(() => {
-        // The draft stays: once the index catches up it equals what's saved.
-        void queryClient.invalidateQueries({queryKey: listsKey(did)})
-        void queryClient.invalidateQueries({queryKey: pollKey(league)})
-      }, 2500)
+      setTimeout(
+        () => void queryClient.invalidateQueries({queryKey: pollKey(league)}),
+        2500,
+      )
     } catch (e) {
       setStatus(errorText(e))
     } finally {
@@ -512,8 +602,23 @@ function MyRanking({league}: {league: string}) {
         <Trans>Sign in to make a ranking.</Trans>
       </Muted>
     )
-  if (isLoading)
-    return (
+  if (!saved)
+    return isError ? (
+      <View style={[a.gap_xs, a.align_start]}>
+        <Muted>
+          <Trans>Couldn't load your saved ranking.</Trans>
+        </Muted>
+        <Button
+          label={l`Try again`}
+          size="tiny"
+          color="secondary"
+          onPress={() => void refetch()}>
+          <ButtonText>
+            <Trans>Try again</Trans>
+          </ButtonText>
+        </Button>
+      </View>
+    ) : (
       <Muted>
         <Trans>Loading…</Trans>
       </Muted>
@@ -521,9 +626,12 @@ function MyRanking({league}: {league: string}) {
 
   return (
     <View style={[a.gap_sm]}>
-      {isError ? (
+      {isOutdated && dirty ? (
         <Muted>
-          <Trans>Couldn't load your saved ranking.</Trans>
+          <Trans>
+            Your saved ranking has changed since you began. This is that one
+            with your changes. Look it over, then save it.
+          </Trans>
         </Muted>
       ) : null}
       {entries.length === 0 ? (
@@ -549,13 +657,20 @@ function MyRanking({league}: {league: string}) {
         full={entries.length >= MAX}
         onAdd={onAdd}
       />
+      {entries.length > MAX ? (
+        <Muted>
+          <Trans>
+            A ranking has up to {MAX} teams. Remove some to save it.
+          </Trans>
+        </Muted>
+      ) : null}
       <View style={[a.flex_row, a.align_center, a.gap_sm]}>
         <Button
           label={l`Save ranking`}
           size="small"
           variant="solid"
           color="primary"
-          disabled={!dirty || saving || tooLong}
+          disabled={!dirty || saving || tooLong || entries.length > MAX}
           onPress={onSave}>
           <ButtonText>{saving ? l`Saving…` : l`Save ranking`}</ButtonText>
         </Button>
@@ -566,7 +681,7 @@ function MyRanking({league}: {league: string}) {
             variant="ghost"
             color="secondary"
             disabled={saving}
-            onPress={() => setDraft(null)}>
+            onPress={() => setRankingDraft(did, league, null)}>
             <ButtonText>
               <Trans>Discard</Trans>
             </ButtonText>
@@ -579,115 +694,82 @@ function MyRanking({league}: {league: string}) {
 }
 
 type Client = ReturnType<typeof usePdsClient>
+type Nsid = `${string}.${string}.${string}`
 type Write =
   | $Typed<com.atproto.repo.applyWrites.Create>
   | $Typed<com.atproto.repo.applyWrites.Update>
   | $Typed<com.atproto.repo.applyWrites.Delete>
 
+/** Writes what differs from `saved`, all of it or nothing. `keys` are all that the account's teams have. */
 async function saveRanking(
   client: Client,
   did: string,
   league: string,
-  saved: {list?: IndexedList; entries: Entry[]},
+  saved: Ranking,
   draft: Entry[],
+  keys: Set<string>,
 ) {
-  const now = new Date().toISOString()
-  const listUri = saved.list?.uri ?? `at://${did}/${LIST}/${listRkey(league)}`
-  const listRk = listUri.split('/').pop()!
-  const before = new Map(saved.entries.map((e, i) => [e.subject, {e, i}]))
-  const ours = listRk === listRkey(league)
-
-  const puts: {rkey: string; value: {[k: string]: string | number}; exists: boolean}[] =
-    []
-  if (!saved.list) {
-    puts.push({
-      rkey: listRk,
-      exists: false,
+  const createdAt = new Date().toISOString()
+  const collection = ITEM as Nsid
+  const writes: Write[] = []
+  if (!saved.hasList) {
+    writes.push({
+      $type: 'com.atproto.repo.applyWrites#create',
+      collection: LIST as Nsid,
+      rkey: listRkey(league),
       value: {
-        $type: LIST,
+        $type: LIST as Nsid,
         name: `my top 25 (${league})`,
         purpose: RANKING,
         league,
-        createdAt: now,
+        createdAt,
       },
     })
   }
-  draft.forEach((e, i) => {
-    const prev = before.get(e.subject)
-    if (prev && prev.i === i && prev.e.note === e.note) return
-    const value: {[k: string]: string | number} = {
-      $type: ITEM,
-      list: listUri,
-      subject: e.subject,
+  draft.forEach(({subject, note}, i) => {
+    const prev = saved.items.find(x => x.value.subject === subject)
+    if (prev?.value.position === i + 1 && (prev.value.note ?? '') === note)
+      return
+    const value = {
+      $type: ITEM as Nsid,
+      list: saved.uri,
+      subject,
       position: i + 1,
-      createdAt: now,
+      createdAt,
+      ...(note ? {note} : {}),
     }
-    const note = e.note.trim()
-    if (note) value.note = note
-    puts.push({rkey: itemRkey(league, e.subject), value, exists: !!prev && ours})
-  })
-  const keep = new Set(draft.map(e => e.subject))
-  const dels = saved.entries
-    .filter(e => !keep.has(e.subject))
-    .map(e => itemRkey(league, e.subject))
-  if (!ours && dels.length) {
-    throw new Error(
-      'This ranking was made by another app, so removed teams cannot be deleted here.',
-    )
-  }
-
-  const writes: Write[] = [
-    ...puts.map(p =>
-      p.exists
-        ? ({
-            $type: 'com.atproto.repo.applyWrites#update',
-            collection: p.rkey === listRk ? LIST : ITEM,
-            rkey: p.rkey,
-            value: p.value,
-          } as $Typed<com.atproto.repo.applyWrites.Update>)
-        : ({
-            $type: 'com.atproto.repo.applyWrites#create',
-            collection: p.rkey === listRk ? LIST : ITEM,
-            rkey: p.rkey,
-            value: p.value,
-          } as $Typed<com.atproto.repo.applyWrites.Create>),
-    ),
-    ...dels.map(
-      rkey =>
-        ({
-          $type: 'com.atproto.repo.applyWrites#delete',
-          collection: ITEM,
-          rkey,
-        }) as $Typed<com.atproto.repo.applyWrites.Delete>,
-    ),
-  ]
-  if (!writes.length) return
-  try {
-    await client.call(com.atproto.repo.applyWrites, {
-      repo: did as `did:${string}:${string}`,
-      writes,
-      validate: false,
-    })
-  } catch {
-    // The index can lag the repo (e.g. a record it hasn't seen yet), which makes a
-    // create collide or an update miss. putRecord and deleteRecord don't care.
-    for (const p of puts) {
-      await client.call(com.atproto.repo.putRecord, {
-        repo: did as `did:${string}:${string}`,
-        collection: (p.rkey === listRk ? LIST : ITEM) as `${string}.${string}.${string}`,
-        rkey: p.rkey,
-        record: p.value,
-        validate: false,
+    if (prev) {
+      writes.push({
+        $type: 'com.atproto.repo.applyWrites#update',
+        collection,
+        rkey: prev.rkey,
+        value,
       })
+      return
     }
-    for (const rkey of dels) {
-      await client.call(com.atproto.repo.deleteRecord, {
-        repo: did as `did:${string}:${string}`,
-        collection: ITEM as `${string}.${string}.${string}`,
+    const rkey = itemRkey(league, subject)
+    writes.push({
+      $type: 'com.atproto.repo.applyWrites#create',
+      collection,
+      // Another list's team can have it. Then the server picks one.
+      ...(keys.has(rkey) ? {} : {rkey}),
+      value,
+    })
+  })
+  for (const {rkey, value} of saved.items) {
+    if (!draft.some(e => e.subject === value.subject))
+      writes.push({
+        $type: 'com.atproto.repo.applyWrites#delete',
+        collection,
         rkey,
       })
-    }
   }
+  if (!writes.length) return
+  await client.call(com.atproto.repo.applyWrites, {
+    repo: did as `did:${string}:${string}`,
+    writes,
+    validate: false,
+  })
 }
 
 /* --- fan poll --- */
@@ -742,15 +824,16 @@ function FanPollView({league}: {league: string}) {
               ({r.firstPlace})
             </Text>
           ) : null}
-          <Text style={[a.text_xs, a.font_medium, {minWidth: 32}, a.text_right]}>
+          <Text
+            style={[a.text_xs, a.font_medium, {minWidth: 32}, a.text_right]}>
             {r.points}
           </Text>
         </View>
       ))}
       <Text style={[a.text_2xs, t.atoms.text_contrast_low]}>
         <Trans>
-          Points: a ballot of N teams gives N to #1 down to 1. First-place
-          votes in parentheses.
+          Points: a ballot of N teams gives N to #1 down to 1. First-place votes
+          in parentheses.
         </Trans>
       </Text>
     </View>

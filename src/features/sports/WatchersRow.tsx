@@ -37,10 +37,13 @@ export function WatchersRow({
   uri,
   live = false,
   enabled = true,
+  over = false,
 }: {
   uri: string | undefined
   live?: boolean
   enabled?: boolean
+  /** The game is over: they were watching it. */
+  over?: boolean
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -50,8 +53,9 @@ export function WatchersRow({
 
   const shown = data.watchers.slice(0, MAX_AVATARS)
   const split = data.rooting.map(r => `${r.count} ${teamShort(r)}`)
+  const total = over ? l`${data.total} watched` : l`${data.total} watching`
   const label = [
-    l`${data.total} watching`,
+    total,
     ...data.rooting.map(r =>
       r.count === 1
         ? l`1 ${r.name || teamShort(r)} fan`
@@ -113,9 +117,7 @@ export function WatchersRow({
       <Text
         numberOfLines={1}
         style={[a.flex_1, a.text_xs, t.atoms.text_contrast_medium]}>
-        <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text]}>
-          {l`${data.total} watching`}
-        </Text>
+        <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text]}>{total}</Text>
         {split.length ? ` · ${split.join(' · ')}` : ''}
       </Text>
     </View>

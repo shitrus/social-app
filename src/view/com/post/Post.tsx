@@ -35,6 +35,7 @@ import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls} from '#/components/PostControls'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
+import {contentViewWithSpoilerCover} from '#/features/sports/spoilerCover'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -226,12 +227,12 @@ function PostInner({
               <PostRepliedTo parentAuthor={replyAuthorDid} />
             )}
             <ContentHider
-              modui={moderation.ui('contentView')}
+              modui={contentViewWithSpoilerCover(moderation)}
               style={styles.contentHider}
               childContainerStyle={styles.contentHiderChild}>
               <PostAlerts
                 post={post}
-                modui={moderation.ui('contentView')}
+                modui={contentViewWithSpoilerCover(moderation)}
                 style={[a.pb_xs]}
               />
               {richText.text ? (

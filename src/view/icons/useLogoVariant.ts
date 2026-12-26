@@ -1,11 +1,6 @@
-import {useKawaiiMode} from '#/state/preferences/kawaii'
-
 export type LogoVariant = 'default' | 'kawaii'
 
-export function useLogoVariant(allowVariants = true): LogoVariant {
-  const kawaii = useKawaiiMode()
-
-  if (!allowVariants) return 'default'
-  if (kawaii) return 'kawaii'
+/** This app has one mark. Upstream's artwork for `kawaii` isn't ours to use. */
+export function useLogoVariant(_allowVariants = true): LogoVariant {
   return 'default'
 }

@@ -13,6 +13,7 @@ import {
   type NavigationState,
   StackActions,
   useNavigation,
+  useNavigationState,
 } from '@react-navigation/native'
 
 import {
@@ -22,7 +23,7 @@ import {
 } from '#/lib/constants'
 import {type PressableScale} from '#/lib/custom-animations/PressableScale'
 import {useNavigationTabState} from '#/lib/hooks/useNavigationTabState'
-import {getTabState, TabState} from '#/lib/routes/helpers'
+import {getCurrentRoute, getTabState, TabState} from '#/lib/routes/helpers'
 import {
   getTabNavigationAction,
   getTabResetAction,
@@ -231,6 +232,9 @@ let DrawerContent = ({
     isAtMyProfile,
     isAtMessages,
   } = useNavigationTabState()
+  const isAtSports = useNavigationState(
+    state => !!state && getCurrentRoute(state).name === 'Sports',
+  )
   const {hasSession, currentAccount} = useSession()
   const isAtmosphereEnabled = ax.features.enabled(
     ax.features.AtmosphereScreenEnable,
@@ -436,7 +440,7 @@ let DrawerContent = ({
               />
             )}
             <FeedsMenuItem isActive={isAtFeeds} onPress={onPressMyFeeds} />
-            <SportsMenuItem onPress={onPressSports} />
+            <SportsMenuItem isActive={isAtSports} onPress={onPressSports} />
             <ListsMenuItem onPress={onPressLists} />
             <BookmarksMenuItem
               isActive={isAtBookmarks}
@@ -452,6 +456,7 @@ let DrawerContent = ({
           <>
             <HomeMenuItem isActive={isAtHome} onPress={onPressHome} />
             <FeedsMenuItem isActive={isAtFeeds} onPress={onPressMyFeeds} />
+            <SportsMenuItem isActive={isAtSports} onPress={onPressSports} />
             <SearchMenuItem isActive={isAtSearch} onPress={onPressSearch} />
           </>
         )}
@@ -693,7 +698,13 @@ let FeedsMenuItem = ({
 }
 FeedsMenuItem = memo(FeedsMenuItem)
 
-let SportsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+let SportsMenuItem = ({
+  isActive,
+  onPress,
+}: {
+  isActive: boolean
+  onPress: () => void
+}): React.ReactNode => {
   const {t: l} = useLingui()
   const t = useTheme()
 
@@ -701,6 +712,7 @@ let SportsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
     <MenuItem
       icon={<TrophyIcon style={[t.atoms.text]} width={iconWidth} />}
       label={l`Sports`}
+      bold={isActive}
       onPress={onPress}
     />
   )
@@ -902,15 +914,15 @@ function ExtraLinks() {
     <View style={[a.flex_col, a.gap_md, a.flex_wrap]}>
       <InlineLinkText
         style={[a.text_md]}
-        label={l`Terms of Service`}
+        label={l`Bluesky Terms of Service`}
         to="https://bsky.social/about/support/tos">
-        <Trans>Terms of Service</Trans>
+        <Trans>Bluesky Terms of Service</Trans>
       </InlineLinkText>
       <InlineLinkText
         style={[a.text_md]}
         to="https://bsky.social/about/support/privacy-policy"
-        label={l`Privacy Policy`}>
-        <Trans>Privacy Policy</Trans>
+        label={l`Bluesky Privacy Policy`}>
+        <Trans>Bluesky Privacy Policy</Trans>
       </InlineLinkText>
       {logoVariant === 'kawaii' && (
         <Text style={t.atoms.text_contrast_medium}>

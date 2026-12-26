@@ -4,14 +4,16 @@ import {
   getLiveRefreshInterval,
   getRecordRefreshInterval,
   isLiveEntry,
+  isLiveExpected,
   isRecordBehind,
   LIVE_POLL,
   type LiveEntry,
   liveUrl,
   mergeLive,
+  mergePost,
   RECORD_POLL_WITH_LIVE,
 } from './live'
-import {type Game} from './types'
+import {type Game, type Snapshot} from './types'
 
 /** The record as of the last milestone write. */
 const game: Game = {
@@ -108,6 +110,49 @@ describe('mergeLive', () => {
     expect(merged.lastPlay).toBeUndefined()
   })
 
+  it('takes a stop, and the sets of a tennis match', () => {
+    for (const status of ['delayed', 'suspended', 'interval', 'odd-word']) {
+      expect(isLiveEntry({...entry, status})).toBe(true)
+      expect(mergeLive(game, {...entry, status}).status).toBe(status)
+    }
+    const merged = mergeLive(game, {
+      ...entry,
+      home: {score: 1, scoreDisplay: '6 3'},
+      away: {score: 0, scoreDisplay: '4 2'},
+    })
+    expect(merged.home).toEqual({
+      ...game.home,
+      score: 1,
+      scoreDisplay: '6 3',
+    })
+    // why it stands still goes with it, and is gone once the game goes on
+    const rain = {...entry, status: 'delayed', statusReason: 'Rain'}
+    expect(mergeLive(game, rain).statusReason).toBe('Rain')
+    const held = {...game, status: 'delayed', statusReason: 'Rain'}
+    expect(mergeLive(held, entry).statusReason).toBeUndefined()
+    expect(mergeLive(held, {...entry, status: 'delayed'}).statusReason).toBe(
+      'Rain',
+    )
+    // the line score of an entry takes the place of the record's, and its text
+    const sets = (home: number, away: number) => ({
+      $type: 'com.professorbutts.sports.defs#lineScore',
+      periods: [{label: 'Set 1', home, away}],
+    })
+    const match: Game = {
+      ...game,
+      sport: 'tennis',
+      home: {...game.home, scoreDisplay: '3'},
+      away: {...game.away, scoreDisplay: '2'},
+      stats: [sets(3, 2), {$type: 'other'}],
+    }
+    const later = mergeLive(match, {...entry, stats: [sets(5, 4)]})
+    expect(later.stats).toEqual([sets(5, 4), {$type: 'other'}])
+    expect(later.home.scoreDisplay).toBeUndefined()
+    // an entry without them leaves the record's
+    const kept = {...game, home: {...game.home, scoreDisplay: '6'}}
+    expect(mergeLive(kept, entry).home.scoreDisplay).toBe('6')
+  })
+
   it('skips fields of the wrong type', () => {
     const merged = mergeLive(game, {
       ...entry,
@@ -128,6 +173,67 @@ describe('mergeLive', () => {
     expect(mergeLive(game, undefined)).toBe(game)
     expect(mergeLive(game, {...entry, home: {score: -1}})).toBe(game)
     expect(mergeLive({...game, updatedAt: 'soon'}, entry).clock).toBe('8:10')
+  })
+})
+
+describe('mergePost', () => {
+  const post: Snapshot = {
+    capturedAt: new Date(Date.parse(game.updatedAt) + 60_000).toISOString(),
+    status: 'live',
+    homeScore: 14,
+    awayScore: 20,
+    period: {number: 3, label: 'Q3'},
+    clock: '7:30',
+  }
+
+  it('takes the state of a post the record is behind', () => {
+    expect(mergePost(game, post)).toMatchObject({
+      clock: '7:30',
+      away: {name: 'Bengals', score: 20},
+    })
+    expect(mergePost(game, {...post, capturedAt: game.updatedAt})).toBe(game)
+  })
+
+  it('stands when the post says the same', () => {
+    expect(mergePost(game, {...post, awayScore: 17, clock: '8:10'})).toBe(game)
+  })
+
+  it('believes no post from the future', () => {
+    expect(mergePost(game, {...post, capturedAt: '2099-01-01T00:00:00Z'})).toBe(
+      game,
+    )
+  })
+
+  it('never lays one over a game that is held up or over', () => {
+    for (const status of ['suspended', 'delayed', 'final']) {
+      const stopped = {...game, status}
+      expect(mergePost(stopped, post)).toBe(stopped)
+    }
+  })
+})
+
+describe('isLiveExpected', () => {
+  it('is for games that are on or about to start', () => {
+    const at = (status: string, minutes = 0) =>
+      isLiveExpected(
+        {...game, status},
+        Date.parse(game.startsAt) + minutes * 60_000,
+      )
+    expect(['live', 'halftime', 'delayed'].map(s => at(s))).toEqual([
+      true,
+      true,
+      true,
+    ])
+    expect(['final', 'postponed', 'suspended'].map(s => at(s))).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect([-90, -30, 30].map(m => at('scheduled', m))).toEqual([
+      false,
+      true,
+      true,
+    ])
   })
 })
 
@@ -152,7 +258,8 @@ describe('isLiveEntry', () => {
       null,
       'live',
       [entry],
-      {...entry, status: 'delayed'},
+      {...entry, status: ''},
+      {...entry, status: '<b>live</b>'},
       {...entry, status: undefined},
       {...entry, home: {score: -3}},
       {...entry, away: {score: 1.5}},

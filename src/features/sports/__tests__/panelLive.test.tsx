@@ -1,4 +1,5 @@
 import {type PropsWithChildren} from 'react'
+import {i18n} from '@lingui/core'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {act, renderHook} from '@testing-library/react-native'
 
@@ -10,6 +11,8 @@ const NOW = Date.parse('2026-12-24T10:00:00.000Z')
 
 // The first test compiles the modules too, which takes a while on a busy machine
 jest.setTimeout(120_000)
+
+i18n.loadAndActivate({locale: 'en', messages: {}})
 
 let mockDid: string | undefined
 jest.mock('#/state/session', () => ({
@@ -85,7 +88,7 @@ describe('live scores, signed out', () => {
   it('asks the bot when the snapshot is 80 minutes old', async () => {
     age = 80
     expect(await open()).toEqual({
-      shows: 'sign in to use scorecards',
+      shows: 'Sign in to use this.',
       askedBot: true,
     })
   })

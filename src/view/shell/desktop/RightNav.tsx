@@ -34,6 +34,7 @@ import {
 } from '#/features/appQrCard'
 import {SidebarLiveEventFeedsBanner} from '#/features/liveEvents/components/SidebarLiveEventFeedsBanner'
 import {SHIFTED_RIGHT} from '#/features/sports/column/const'
+import {hasSportsPanel} from '#/features/sports/column/layout'
 import {SportsPanel} from '#/features/sports/SportsPanel'
 import {toggleSportsPanel, useSportsPanelOpen} from '#/features/sports/state'
 
@@ -147,7 +148,8 @@ export function DesktopRightNav({
   const qrCardOverlaps =
     windowWidth - APP_QR_CARD_MARGIN - APP_QR_CARD_WIDTH < right
 
-  if (sportsOpen) {
+  const canOpenSports = hasSportsPanel(routeName, rightNavVisible)
+  if (sportsOpen && canOpenSports) {
     return (
       <SportsColumn
         gutters={gutters}
@@ -178,18 +180,20 @@ export function DesktopRightNav({
       ]}>
       {!isSearchScreen && <DesktopSearch />}
 
-      <Button
-        label={_(msg`Open Sports`)}
-        size="small"
-        variant="ghost"
-        color="secondary"
-        style={[a.justify_start]}
-        onPress={toggleSportsPanel}>
-        <ButtonIcon icon={TrophyIcon} />
-        <ButtonText>
-          <Trans>Sports</Trans>
-        </ButtonText>
-      </Button>
+      {canOpenSports && (
+        <Button
+          label={_(msg`Open Sports`)}
+          size="small"
+          variant="ghost"
+          color="secondary"
+          style={[a.justify_start]}
+          onPress={toggleSportsPanel}>
+          <ButtonIcon icon={TrophyIcon} />
+          <ButtonText>
+            <Trans>Sports</Trans>
+          </ButtonText>
+        </Button>
+      )}
 
       {hasSession && (
         <>
@@ -219,15 +223,15 @@ export function DesktopRightNav({
         <InlineLinkText
           to="https://bsky.social/about/support/privacy-policy"
           style={[t.atoms.text_contrast_medium]}
-          label={_(msg`Privacy`)}>
-          {_(msg`Privacy`)}
+          label={_(msg`Bluesky privacy`)}>
+          {_(msg`Bluesky privacy`)}
         </InlineLinkText>
         <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
         <InlineLinkText
           to="https://bsky.social/about/support/tos"
           style={[t.atoms.text_contrast_medium]}
-          label={_(msg`Terms`)}>
-          {_(msg`Terms`)}
+          label={_(msg`Bluesky terms`)}>
+          {_(msg`Bluesky terms`)}
         </InlineLinkText>
         <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
         <InlineLinkText

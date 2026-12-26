@@ -1,6 +1,7 @@
 import {type Client} from '@atproto/lex'
 import {type AtUriString} from '@atproto/syntax'
 
+import {serviceError} from '#/lib/scorecard'
 import {app} from '#/lexicons'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
@@ -46,7 +47,7 @@ export class ScorecardsFeedAPI implements FeedAPI {
     const res = await fetch(
       `${location.origin}/sports-index/xrpc/com.professorbutts.sports.getActorScorecards?${q}`,
     )
-    if (!res.ok) throw new Error(`Scorecards list failed: ${res.status}`)
+    if (!res.ok) throw serviceError(res.status)
     const page = (await res.json()) as {posts?: string[]; cursor?: string}
     const uris = (page.posts ?? []) as AtUriString[]
     if (!uris.length) return {feed: []}

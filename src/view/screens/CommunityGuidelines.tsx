@@ -25,12 +25,12 @@ export const CommunityGuidelinesScreen = (_props: Props) => {
 
   return (
     <Layout.Screen>
-      <ViewHeader title={_(msg`Community Guidelines`)} />
+      <ViewHeader title={_(msg`Bluesky Community Guidelines`)} />
       <ScrollView style={[s.hContentRegion, pal.view]}>
         <View style={[s.p20]}>
           <Text style={pal.text}>
             <Trans>
-              The Community Guidelines have been moved to{' '}
+              Bluesky’s Community Guidelines are at{' '}
               <TextLink
                 style={pal.link}
                 href="https://bsky.social/about/support/community-guidelines"

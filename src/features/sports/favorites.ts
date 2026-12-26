@@ -14,8 +14,12 @@
 
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {RQKEY as POST_FEED_KEY} from '#/state/queries/post-feed'
+import {truncateAndInvalidate} from '#/state/queries/util'
 import {usePdsClient, useSession} from '#/state/session'
+import {useTeamNameQuery} from '#/components/Post/Embed/Scoreboard/useScoreRecordQuery'
 import {com} from '#/lexicons'
+import {SPORTS_FEEDS} from './column/state'
 import {teamUri} from './Rankings'
 import {accountHasList, loadFavoriteTeams} from './spoilerRules'
 import {
@@ -24,6 +28,7 @@ import {
   type FavoriteTeam,
   hasStoredFavorites,
   removeFavoriteTeam,
+  savedName,
 } from './state'
 
 const LIST = 'com.professorbutts.sports.list'
@@ -85,7 +90,7 @@ export function useFavoritesSync() {
   const {currentAccount} = useSession()
   const did = currentAccount?.did
   const {agent} = usePdsClient()
-  useQuery({
+  return useQuery({
     queryKey: ['sports-panel', 'teams', did],
     enabled: !!did,
     queryFn: async () => {
@@ -99,6 +104,13 @@ export function useFavoritesSync() {
   })
 }
 
+/** A team's name: as saved here, else from its public record. The abbreviation until that's here. */
+export function useTeamName(f: FavoriteTeam) {
+  const saved = savedName(f)
+  const {data} = useTeamNameQuery(saved ? undefined : teamUri(f.league, f.team))
+  return saved ?? data ?? f.team
+}
+
 /* Add / remove that update the cache now and the repo in the background. */
 export function useFavoriteActions() {
   const client = usePdsClient()
@@ -106,11 +118,16 @@ export function useFavoriteActions() {
   const did = currentAccount?.did
   const queryClient = useQueryClient()
 
+  // The index and its feed learn of a change a moment later
   const refresh = (f: FavoriteTeam) =>
     setTimeout(() => {
       void queryClient.invalidateQueries({
         queryKey: ['sports-panel', 'followers', teamUri(f.league, f.team)],
       })
+      void truncateAndInvalidate(
+        queryClient,
+        POST_FEED_KEY(`feedgen|${SPORTS_FEEDS.myteams}`),
+      )
     }, 2500)
 
   return {

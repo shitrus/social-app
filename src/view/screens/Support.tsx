@@ -2,6 +2,7 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {APP_NAME} from '#/lib/brand'
 import {HELP_DESK_URL} from '#/lib/constants'
 import {usePalette} from '#/lib/hooks/usePalette'
 import {
@@ -29,13 +30,13 @@ export const SupportScreen = (_props: Props) => {
         </Text>
         <Text style={[pal.text, s.p20]}>
           <Trans>
-            The support form has been moved. If you need help, please{' '}
+            Questions about {APP_NAME} go to{' '}
             <TextLink
               href={HELP_DESK_URL}
-              text={_(msg`click here`)}
+              text="@professorbutts.com"
               style={pal.link}
-            />{' '}
-            or visit {HELP_DESK_URL} to get in touch with us.
+            />
+            .
           </Trans>
         </Text>
       </CenteredView>
