@@ -11,6 +11,7 @@ import {type ScorecardAuth, scorecardCall} from '#/lib/scorecard'
 import {usePdsClient, useSession} from '#/state/session'
 import {type GameResult} from '#/components/Post/Embed/Scoreboard/gameState'
 import {type Game} from '#/components/Post/Embed/Scoreboard/types'
+import {getRefreshInterval} from '#/components/Post/Embed/Scoreboard/utils'
 
 export type PanelSide = {
   name: string
@@ -264,7 +265,9 @@ export function usePanelGame(rkey: string, live: boolean) {
         {signal},
         auth,
       ),
-    refetchInterval: live ? LIVE_POLL : false,
+    // The list can say that it is over before this record does.
+    refetchInterval: q =>
+      live ? LIVE_POLL : getRefreshInterval(q.state.data?.record),
     staleTime: 15e3,
     retry: false,
   })
