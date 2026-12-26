@@ -184,7 +184,7 @@ beforeEach(() => {
 it('adds the chosen card and closes', async () => {
   await (await choose()).answer(json(CARD))
 
-  expect(onSelect).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1))
   expect(onSelect).toHaveBeenCalledWith(CARD)
   expect(screen.queryByTestId('scorecardSearchInput')).toBeNull()
 })
